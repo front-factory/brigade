@@ -1,0 +1,56 @@
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { homedir, tmpdir } from 'node:os';
+import { join, dirname } from 'node:path';
+import { test } from 'node:test';
+import { fileURLToPath } from 'node:url';
+import { decideEdit } from '../hooks/edit-guard.mjs';
+
+const SCRIPT = join(dirname(fileURLToPath(import.meta.url)), '..', 'hooks', 'edit-guard.mjs');
+const home = join(tmpdir(), 'brigade-home');
+const tmp = join(tmpdir(), 'brigade-tmp');
+
+const edit = (filePath, agentId = '') => decideEdit({
+    agentId,
+    filePath,
+    home,
+    tmp
+});
+
+test('a subagent edits anywhere', () => {
+    assert.equal(edit(join(home, 'project', 'a.js'), 'agent-1'), null);
+});
+
+test('the main session is denied on a project file', () => {
+    const decision = edit(join(home, 'project', 'a.js'));
+
+    assert.equal(decision.permissionDecision, 'deny');
+    assert.equal(decision.reason, 'The sous-chef never writes code: brief brigade:commis instead.');
+});
+
+test('the main session may write plans and the scratchpad', () => {
+    assert.equal(edit(join(home, '.claude', 'plans', 'x.md')), null);
+    assert.equal(edit(join(tmp, 'scratch', 'x.txt')), null);
+});
+
+test('a path that only shares the prefix is denied', () => {
+    assert.equal(edit(join(home, '.claude-other', 'x')).permissionDecision, 'deny');
+    assert.equal(edit(`${tmp}-other`).permissionDecision, 'deny');
+});
+
+test('the script denies a main-session payload', () => {
+    const result = spawnSync(process.execPath, [
+        SCRIPT
+    ], {
+        input: JSON.stringify({
+            tool_input: {
+                file_path: join(homedir(), 'project', 'a.js')
+            }
+        }),
+        encoding: 'utf8'
+    });
+    const { hookSpecificOutput } = JSON.parse(result.stdout);
+
+    assert.equal(hookSpecificOutput.hookEventName, 'PreToolUse');
+    assert.equal(hookSpecificOutput.permissionDecision, 'deny');
+});

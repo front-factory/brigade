@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Git guard (PreToolUse on Bash): only `git-operator` writes to git.
+// Git guard (PreToolUse on Bash): only `brigade:aboyeur` writes to git.
 // Reads the hook payload on stdin; `agent_type` is set for subagents and absent for the main session.
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
@@ -12,19 +12,25 @@ const READ = words('status diff log show blame rev-parse ls-files ls-tree grep d
 const ASK = words('push merge rebase');
 const ON_PROTECTED = words('commit cherry-pick revert am pull reset rm');
 
-// Known safe writes for git-operator; any other write subcommand (aliases included) is asked.
-const SAFE = new Set([
-    ...ON_PROTECTED,
-    ...words('add restore switch checkout branch tag stash mv init clone submodule notes')
+// The git role: the plugin reports the scoped name, the bare name is a fallback.
+const GIT_AGENTS = new Set([
+    'brigade:aboyeur',
+    'aboyeur'
 ]);
 
-// Known writes that the checks of `writes()` and `decide()` do not handle one by one: git-operator is asked.
+// Known safe writes for aboyeur; any other write subcommand (aliases included) is asked.
+const SAFE = new Set([
+    ...ON_PROTECTED,
+    ...words('add restore switch checkout branch tag stash mv init clone submodule notes worktree')
+]);
+
+// Known writes that the checks of `writes()` and `decide()` do not handle one by one: aboyeur is asked.
 const WRITE = words('update-ref update-index read-tree write-tree commit-tree hash-object apply replace prune prune-packed pack-refs repack gc fast-import unpack-objects index-pack checkout-index mktag mktree merge-file sparse-checkout maintenance bisect rerere filter-branch clean format-patch citool gui');
 
 // Subcommands whose read or write depends on their arguments.
 const FORMS = words('branch tag remote reflog worktree stash config symbolic-ref');
 
-// An unknown subcommand is not known to write: only git-operator treats it as a write.
+// An unknown subcommand is not known to write: only aboyeur treats it as a write.
 const known = (sub) => READ.has(sub) || SAFE.has(sub) || ASK.has(sub) || WRITE.has(sub) || FORMS.has(sub);
 
 const RANK = {
@@ -337,7 +343,7 @@ function writes({ sub, rest, shell }, agent) {
     }
 
     if (sub !== '?' && !known(sub)) {
-        return agent === 'git-operator';
+        return GIT_AGENTS.has(agent);
     }
 
     if (sub === 'branch') {
@@ -391,7 +397,8 @@ function discards({ sub, rest }) {
         || (sub === 'restore' && (!flag(rest, '--staged|-S') || flag(rest, '--worktree|-W')))
         || (sub === 'switch' && flag(rest, '--discard-changes|-f|--force'))
         || (sub === 'stash' && /^(drop|clear)\b/.test(rest))
-        || (sub === 'tag' && flag(rest, '-\\w*d\\w*|--delete'));
+        || (sub === 'tag' && flag(rest, '-\\w*d\\w*|--delete'))
+        || (sub === 'worktree' && (/^prune\b/.test(rest) || (/^remove\b/.test(rest) && flag(rest, '-f|--force'))));
 }
 
 // Branches the next commands may write on after a `switch` or `checkout`: the created branch, otherwise null (unknown).
@@ -475,8 +482,8 @@ export function decide({ command, agent, branch: initial, protectedBranches, ali
 
         if (git.shell) {
             raise('ask', 'Shell alias, cannot be analysed: confirm.');
-        } else if (agent !== 'git-operator') {
-            raise('deny', 'Only git-operator writes to git: delegate to it, after the user\'s go.');
+        } else if (!GIT_AGENTS.has(agent)) {
+            raise('deny', 'Only brigade:aboyeur writes to git: delegate to it, after the user\'s go.');
         } else if (irreversible(git)) {
             raise('deny', `git ${git.sub}: irreversible command, not allowed.`);
         } else if (discards(git)) {
@@ -496,7 +503,7 @@ export function decide({ command, agent, branch: initial, protectedBranches, ali
         } else if (!SAFE.has(git.sub)) {
             raise('ask', `git ${git.sub}: not in the known safe list, confirm.`);
         } else {
-            raise('allow', 'git-operator: git write on an unprotected branch.');
+            raise('allow', 'aboyeur: git write on an unprotected branch.');
         }
     }
 
@@ -551,12 +558,12 @@ function aliasValue(cwd, name) {
 // BRIGADE_UNPROTECT_REFERENCE_BRANCH=1 (personal, in .claude/settings.local.json) lifts the reference branch only.
 export function protectedBranches(root, env = process.env) {
     try {
-        const { answers } = JSON.parse(readFileSync(join(root, '.claude', 'brigade.json'), 'utf8'));
+        const config = JSON.parse(readFileSync(join(root, '.claude', 'brigade.json'), 'utf8'));
         const lifted = env.BRIGADE_UNPROTECT_REFERENCE_BRANCH === '1';
 
         return [
-            answers.defaultBranch,
-            lifted ? null : answers.baseBranch
+            config.defaultBranch,
+            lifted ? null : config.baseBranch
         ].filter(Boolean);
     } catch {
         return null;

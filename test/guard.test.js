@@ -9,7 +9,7 @@ const protectedBranches = [
     'develop'
 ];
 
-const run = (command, { agent = 'git-operator', branch = 'feat/x' } = {}) =>
+const run = (command, { agent = 'brigade:aboyeur', branch = 'feat/x' } = {}) =>
     decide({
         command,
         agent,
@@ -23,7 +23,7 @@ test('reads are never touched', () => {
     }), null);
 
     assert.equal(run('git log --oneline -5', {
-        agent: 'implementer'
+        agent: 'brigade:commis'
     }), null);
 
     assert.equal(run('git branch --show-current', {
@@ -168,7 +168,6 @@ test('tag, branch and reflog writes are still denied for the main session', () =
 test('git-operator: unknown write subcommands are asked, ref and history deletions denied', () => {
     for (const command of [
         'git update-ref refs/heads/x HEAD',
-        'git worktree remove ../w',
         'git ci -m x',
         'git frobnicate'
     ]) {
@@ -265,7 +264,7 @@ test('git writes are denied for everyone but git-operator', () => {
     }), 'deny');
 
     assert.equal(run('git add -A', {
-        agent: 'implementer'
+        agent: 'brigade:commis'
     }), 'deny');
 
     assert.equal(run('git -C . checkout -b feat/y', {
@@ -386,7 +385,7 @@ test('commands that destroy uncommitted work ask for git-operator', () => {
 test('git-operator is asked when the protected branches are unknown', () => {
     const unknown = (command, branch = 'feat/x') => decide({
         command,
-        agent: 'git-operator',
+        agent: 'brigade:aboyeur',
         branch,
         protectedBranches: null
     }).permissionDecision;
@@ -579,15 +578,13 @@ test('BRIGADE_UNPROTECT_REFERENCE_BRANCH=1 lifts the reference branch only', asy
     try {
         mkdirSync(join(root, '.claude'));
         writeFileSync(join(root, '.claude', 'brigade.json'), JSON.stringify({
-            answers: {
-                defaultBranch: 'main',
-                baseBranch: 'develop'
-            }
+            defaultBranch: 'main',
+            baseBranch: 'develop'
         }));
 
         const on = (command, branch, env) => decide({
             command,
-            agent: 'git-operator',
+            agent: 'brigade:aboyeur',
             branch,
             protectedBranches: read(root, env)
         }).permissionDecision;
@@ -659,7 +656,7 @@ test('BRIGADE_GIT_GUARD=off turns the hook off, any other value keeps it', () =>
     };
 
     assert.equal(out('git commit -m x', '', 'off'), '');
-    assert.equal(out('git branch -D x', 'git-operator', 'off'), '');
+    assert.equal(out('git branch -D x', 'brigade:aboyeur', 'off'), '');
 
     for (const value of [
         undefined,
@@ -667,7 +664,7 @@ test('BRIGADE_GIT_GUARD=off turns the hook off, any other value keeps it', () =>
         'on'
     ]) {
         assert.match(out('git commit -m x', '', value), /"deny"/, String(value));
-        assert.match(out('git branch -D x', 'git-operator', value), /"ask"/, String(value));
+        assert.match(out('git branch -D x', 'brigade:aboyeur', value), /"ask"/, String(value));
     }
 
     assert.equal(guardOff({
@@ -812,7 +809,7 @@ test('wrapped discards are asked for git-operator', () => {
 test('the protected-branch rule itself asks for a non-discard write', () => {
     const on = (branch) => decide({
         command: 'git restore --staged a.js && git commit -m x',
-        agent: 'git-operator',
+        agent: 'brigade:aboyeur',
         branch,
         protectedBranches
     });
@@ -825,7 +822,7 @@ test('the protected-branch rule itself asks for a non-discard write', () => {
 test('reasons name the tier', () => {
     const reason = (command) => decide({
         command,
-        agent: 'git-operator',
+        agent: 'brigade:aboyeur',
         branch: 'feat/x',
         protectedBranches
     }).reason;
@@ -896,12 +893,12 @@ test('the spawned hook prints nothing when off, and the usual decisions otherwis
         },
         {
             command: 'git reset --hard',
-            agent: 'git-operator',
+            agent: 'brigade:aboyeur',
             expected: 'deny'
         },
         {
             command: 'git branch -D x',
-            agent: 'git-operator',
+            agent: 'brigade:aboyeur',
             expected: 'ask'
         }
     ];
@@ -954,10 +951,38 @@ test('aliases are resolved once, shell aliases are asked', () => {
     })?.permissionDecision ?? null;
 
     assert.equal(decision('git ci -m x', '', 'feat/x'), 'deny');
-    assert.equal(decision('git ci -m x', 'git-operator', 'feat/x'), 'allow');
-    assert.equal(decision('git ci -m x', 'git-operator', 'develop'), 'ask');
+    assert.equal(decision('git ci -m x', 'brigade:aboyeur', 'feat/x'), 'allow');
+    assert.equal(decision('git ci -m x', 'brigade:aboyeur', 'develop'), 'ask');
     assert.equal(decision('git c -m x', '', 'feat/x'), 'deny');
-    assert.equal(decision('git c -m x', 'git-operator', 'feat/x'), 'ask');
+    assert.equal(decision('git c -m x', 'brigade:aboyeur', 'feat/x'), 'ask');
     assert.equal(decision('git sh', '', 'feat/x'), 'ask');
-    assert.equal(decision('git sh', 'git-operator', 'feat/x'), 'ask');
+    assert.equal(decision('git sh', 'brigade:aboyeur', 'feat/x'), 'ask');
+});
+
+test('the bare aboyeur name is also the git role', () => {
+    assert.equal(run('git commit -m x', {
+        agent: 'aboyeur'
+    }), 'allow');
+});
+
+test('worktrees: add and remove are allowed for aboyeur, denied for the main session', () => {
+    for (const command of [
+        'git worktree add -b feat/x ../x develop',
+        'git worktree remove ../x'
+    ]) {
+        assert.equal(run(command), 'allow', command);
+        assert.equal(run(command, {
+            agent: ''
+        }), 'deny', command);
+    }
+});
+
+test('worktrees: forced removal and prune are asked', () => {
+    for (const command of [
+        'git worktree remove --force ../x',
+        'git worktree remove -f ../x',
+        'git worktree prune'
+    ]) {
+        assert.equal(run(command), 'ask', command);
+    }
 });
