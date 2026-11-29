@@ -1,21 +1,79 @@
 #!/usr/bin/env node
-// SessionStart hook: tells the session that Brigade manages the project, and gives it the working context.
-// Prints the standard `hookSpecificOutput.additionalContext` JSON, one line each, only the lines that apply: the
-// Brigade version, the current branch, the feature file of the branch (with its goal and next step) and the number of
-// open audits. `systemMessage` (shown to the user) is the version line only. It never fails the session: it exits 0
-// and prints nothing when the project has no readable manifest, and each extra line is dropped on its own on error.
+// SessionStart hook: injects the Brigade bootstrap skill and the working context of the project.
+// Prints the standard `hookSpecificOutput.additionalContext` JSON: the `using-brigade` skill, the options of
+// `.claude/brigade.json`, the current branch, the feature folder of the branch (with its goal and next step), the number
+// of open audits and the team decisions. `systemMessage` (shown to the user) is the banner with the plugin version.
+// It never fails the session: it exits 0 and each part is dropped on its own on error.
 import { execFileSync } from 'node:child_process';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { pathToFileURL } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
-function version(root) {
+const HERE = fileURLToPath(new URL('..', import.meta.url));
+
+function version(pluginRoot) {
     try {
-        const { version: value } = JSON.parse(readFileSync(join(root, '.claude', 'brigade.json'), 'utf8'));
+        const { version: value } = JSON.parse(readFileSync(join(pluginRoot, '.claude-plugin', 'plugin.json'), 'utf8'));
 
         return typeof value === 'string' && value ? value : null;
     } catch {
         return null;
+    }
+}
+
+function bootstrap(pluginRoot) {
+    try {
+        const text = readFileSync(join(pluginRoot, 'skills', 'using-brigade', 'SKILL.md'), 'utf8').replace(/\r\n/g, '\n');
+
+        return text.replace(/^---\n[\s\S]*?\n---\n/, '').trim();
+    } catch {
+        return null;
+    }
+}
+
+const OPTIONS = [
+    'defaultBranch',
+    'baseBranch',
+    'packageManager',
+    'testCommand',
+    'buildCommand',
+    'lintCommand',
+    'commitFormat',
+    'codeLanguage',
+    'docsLanguage'
+];
+
+// The known options of the flat 2.0 file, or `legacy` for a 1.x manifest (`answers` or `files`).
+function options(root) {
+    try {
+        const value = JSON.parse(readFileSync(join(root, '.claude', 'brigade.json'), 'utf8'));
+
+        if (value === null || typeof value !== 'object' || Array.isArray(value)) {
+            return null;
+        }
+
+        const isObject = (item) => item !== null && typeof item === 'object';
+
+        return {
+            legacy: isObject(value.answers) || isObject(value.files),
+            entries: OPTIONS.filter((key) => typeof value[key] === 'string' && value[key] !== '').map((key) => [
+                key,
+                value[key]
+            ])
+        };
+    } catch {
+        return null;
+    }
+}
+
+function decisions(root) {
+    try {
+        return readFileSync(join(root, '.claude', 'context', 'decisions.md'), 'utf8')
+            .replace(/<!--[\s\S]*?-->/g, '')
+            .split(/\r?\n/)
+            .filter(line => line.trim());
+    } catch {
+        return [];
     }
 }
 
@@ -41,19 +99,32 @@ function branch(root) {
 
 function featureLine(root, name) {
     try {
-        const file = `${name.replaceAll('/', '-')}.md`;
-        const lines = readFileSync(join(root, '.claude', 'context', 'features', file), 'utf8').split(/\r?\n/);
-        const heading = lines.findIndex(line => line.trim() === '## Goal');
-        const goal = heading < 0 ? undefined : lines.slice(heading + 1).find(line => line.trim());
-        const step = lines.find(line => line.startsWith('- [ ]'));
-        let text = `Feature file: .claude/context/features/${file}.`;
+        const dir = name.replaceAll('/', '-');
+        const base = join(root, '.claude', 'context', 'features', dir);
+        let text = `Feature: .claude/context/features/${dir}/.`;
 
-        if (goal && !goal.startsWith('#')) {
-            text += ` Goal: ${goal.trim().replace(/\.$/, '')}.`;
+        readdirSync(base);
+
+        try {
+            const lines = readFileSync(join(base, 'spec.md'), 'utf8').split(/\r?\n/);
+            const heading = lines.findIndex(line => line.trim() === '## Goal');
+            const goal = heading < 0 ? undefined : lines.slice(heading + 1).find(line => line.trim());
+
+            if (goal && !goal.startsWith('#')) {
+                text += ` Goal: ${goal.trim().replace(/\.$/, '')}.`;
+            }
+        } catch {
+            // No spec: the folder is enough.
         }
 
-        if (step) {
-            text += ` Next step: ${step.slice(5).trim().replace(/\.$/, '')}.`;
+        try {
+            const step = readFileSync(join(base, 'plan.md'), 'utf8').split(/\r?\n/).find(line => line.startsWith('- [ ]'));
+
+            if (step) {
+                text += ` Next step: ${step.slice(5).trim().replace(/\.$/, '')}.`;
+            }
+        } catch {
+            // No plan: the folder is enough.
         }
 
         return text;
@@ -78,16 +149,27 @@ function openAudits(root) {
     }
 }
 
-export function message(root) {
-    const current = version(root);
+export function message(root, pluginRoot = process.env.CLAUDE_PLUGIN_ROOT || HERE) {
+    const current = version(pluginRoot);
+    const set = options(root);
+    const lines = [];
+    const skill = bootstrap(pluginRoot);
 
-    if (!current) {
-        return null;
+    if (skill) {
+        lines.push('<brigade>', skill, '</brigade>');
     }
 
-    const lines = [
-        `Brigade v${current} manages this project.`
-    ];
+    if (set?.legacy) {
+        lines.push('A Brigade 1.x install is in this project: propose /brigade:brigade-migrate before any other work.');
+    } else if (set?.entries.length > 0) {
+        lines.push('Project options (.claude/brigade.json):', ...set.entries.map(([
+            key,
+            value
+        ]) => `- ${key}: ${value}`));
+    } else {
+        lines.push('Brigade is not set up in this project: propose /brigade:brigade-init before any other work.');
+    }
+
     const name = branch(root);
 
     if (name) {
@@ -106,7 +188,24 @@ export function message(root) {
         lines.push(`Open audits: ${audits} (.claude/context/audits/).`);
     }
 
-    return lines.join('\n');
+    const rules = decisions(root);
+
+    if (rules.length > 0) {
+        lines.push('Team decisions (.claude/context/decisions.md):', ...rules);
+    }
+
+    let suffix = ' (not set up: run /brigade:brigade-init)';
+
+    if (set?.legacy) {
+        suffix = ' (1.x install: run /brigade:brigade-migrate)';
+    } else if (set?.entries.length > 0) {
+        suffix = '';
+    }
+
+    return {
+        context: lines.join('\n'),
+        banner: `${current ? `Brigade v${current}` : 'Brigade'}${suffix}`
+    };
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
@@ -119,17 +218,15 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
             // No payload: the project dir is enough.
         }
 
-        const text = message(process.env.CLAUDE_PROJECT_DIR || cwd || process.cwd());
+        const { context, banner } = message(process.env.CLAUDE_PROJECT_DIR || cwd || process.cwd());
 
-        if (text) {
-            process.stdout.write(JSON.stringify({
-                hookSpecificOutput: {
-                    hookEventName: 'SessionStart',
-                    additionalContext: text
-                },
-                systemMessage: text.split('\n')[0]
-            }));
-        }
+        process.stdout.write(JSON.stringify({
+            hookSpecificOutput: {
+                hookEventName: 'SessionStart',
+                additionalContext: context
+            },
+            systemMessage: banner
+        }));
     } catch {
         // Nothing to say rather than a failed session.
     }

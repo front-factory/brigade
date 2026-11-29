@@ -38,7 +38,7 @@ Out of scope: harnesses other than Claude Code, stacks, editing the kit inside e
 - [x] 2. Plugin skeleton: add `.claude-plugin/plugin.json` and `marketplace.json`. Remove `bin/`, `src/`, `templates/` and the CLI tests (cli, install, prompt, ui, uninstall, pack, detect, dogfood). Remove `@clack/prompts` in a separate `build(deps)` commit. Check: `npm test` passes on the remaining tests.
 - [x] 3. Hooks: move git-guard, run-node and session-start to `hooks/` with `hooks.json` and `${CLAUDE_PLUGIN_ROOT}`. Add `edit-guard.mjs`. Allow `git worktree add/remove` for aboyeur. Write the tests first and see them fail. Check: `npm test`.
 - [x] 4. Agents: commis (TDD, `verified:` line), chef-de-partie (new reviewer), aboyeur (git, worktrees), renamed from the 1.x implementer and git-operator. Check: agent text tests in `npm test`.
-- [ ] 5. Bootstrap: the `using-brigade` skill, adapted from `rules/brigade.md`, injected by `session-start.mjs` with the options and the context. Test the injected text first. Check: `npm test`.
+- [x] 5. Bootstrap: the `using-brigade` skill, adapted from `rules/brigade.md`, injected by `session-start.mjs` with the options and the context. Test the injected text first. Check: `npm test`.
 - [ ] 6. Workflow skills: brainstorming, writing-plans, executing-plans, test-driven-development, verification-before-completion, using-worktrees, finishing-branch. Check: skill text tests in `npm test`.
 - [ ] 7. Kept skills: debug and audit, adapted to the new paths and the chef-de-partie. Check: `npm test`.
 - [ ] 8. Commands: `/brigade-init`, `/brigade-settings`, `/brigade-migrate`. Check: manual run in a scratch project.
