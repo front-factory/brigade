@@ -6,16 +6,19 @@
 <!-- Keep this file under ~30 lines: move details and replaced decisions to decisions-archive.md. -->
 
 - Node >= 24 (`engines`): `node:test` replaces a test dependency.
-- The CLI never creates a git repository: the user decides when to `git init`.
-- `.claude/brigade.json` stores the version, the answers and the sha256 of written files: untouched files are updated, edited ones get a `.proposed`.
-- `decisions.md` and `architecture.md` are write-once: the project owns them, Brigade never overwrites them.
-- Brigade never touches CLAUDE.md: its rules live in `.claude/rules/brigade.md`.
-- The git guard is a safety net, not a security boundary.
-- Releases are automated by semantic-release from Conventional Commits: version and CHANGELOG are never edited by hand.
-- This repo's `.claude/` is the rendered copy of `templates/web/` (dogfooding): `test/dogfood.test.js` guards against drift.
-- `.claude/brigade.json` is committed and shared like in any install (the whole team shares the install, any developer can install or update from any machine): `test/dogfood.test.js` checks it matches `.claude/`.
-- `rules/brigade.md` is pure kit (no placeholders); project options live in the generated `rules/brigade-options.md`, so kit updates never conflict.
-- Manifest `answers` hold only the user's choices; kit-owned text is resolved at render time (like `commitFormatOf`): an update always brings the latest kit, whatever the options.
+- Brigade is a Claude Code plugin; this repo is its own marketplace. A project enables it in its committed `.claude/settings.json`, so the whole team shares it.
+- Brigade never creates a git repository and never touches CLAUDE.md: `/brigade:init` stops without a repo, and plugins cannot ship CLAUDE.md anyway.
+- `decisions.md` and `architecture.md` belong to the project: `/brigade:init` writes `decisions.md` only when it is missing.
+- Roles follow the kitchen brigade: the sous-chef (main session) never writes code, `commis` writes test first, `chef-de-partie` reviews read-only, `aboyeur` alone writes to git.
+- The bootstrap (`using-brigade`) is injected by the SessionStart hook on startup, resume, clear and compact: a plugin cannot ship always-loaded rules.
+- The guards tell a subagent from the main session by `agent_id`; `agent_type` is also set by `--agent`.
+- The guards are safety nets, not security boundaries.
+- Project options live in a flat `.claude/brigade.json`; subagents read it themselves, because they do not get the session context.
+- TDD is mandatory everywhere; without a test runner, the first step of a feature sets one up.
+- Every feature runs in its own worktree; its spec.md and plan.md are committed with the branch and removed when it ends.
+- The go on a plan covers the commit of each reviewed step on the feature branch, never a push.
+- Each step gets a fresh commis on the step's model; 2 failed review rounds escalate to Opus; a final Opus review covers the branch.
+- No status line: a plugin cannot provide one, and the session start banner shows the version.
+- Releases are automated by semantic-release from Conventional Commits, with no npm publish: the `version` script syncs `.claude-plugin/plugin.json`. Version and CHANGELOG are never edited by hand.
 - `node_modules` stays readable: a targeted read of the installed version beats web docs; broad searches skip it through `.gitignore`.
-- `defaultMode: plan` stays: the main session must never edit files, even if plain questions go through the plan workflow.
-- The release syncs the version of `.claude/brigade.json` through the npm `version` script (run by `@semantic-release/npm`) and commits it with `@semantic-release/git`, so the dogfood manifest never lags behind `package.json`.
+- This repo dogfoods the plugin through a directory marketplace (`./`); `test/settings.test.js` guards the dogfood config.

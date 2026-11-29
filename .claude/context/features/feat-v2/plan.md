@@ -20,7 +20,7 @@ Spec: spec.md
 - [x] 8b. Commands: commands/init.md, settings.md, migrate.md and test/commands.test.js. Check: npm test, then a manual run in a scratch project.
 - [x] 9. Dogfood: remove the 1.x kit from this repo's `.claude/`, enable the local plugin, adapt `test/rules.test.js` and `test/settings.test.js`. Check: `npm test` and a session in this repo shows the injected context.
 - [x] 10a. Release: no npm publish, plugin.json version synced by the version script, CI release job, manifest author and description. Check: npm test.
-- [ ] 10b. Docs: README, architecture.md, decisions.md (archive obsolete decisions), close the open audits. Check: npm test and the end-to-end check below.
+- [x] 10b. Docs: README, architecture.md, decisions.md (archive obsolete decisions), close the open audits. Check: npm test and the end-to-end check below.
 
 End-to-end check: in a scratch project, add the local marketplace, install the plugin, run `/brigade-init`, restart. Then confirm five things: the context is injected at start and after `/compact`; a main-session Edit is denied and a commis Edit passes; a main-session `git commit` is denied; a mini feature goes through spec, plan, worktree, reviewed TDD steps, the commit go and finishing; `/brigade-migrate` works on a copy of a 1.13 project.
 

@@ -4,42 +4,43 @@
 
 ## Overview
 
-Brigade is a Node CLI (`npx @frontfactory/brigade`) that installs a Claude Code kit into a project: agents, skills, commands, rules, a git guard hook and settings.
+Brigade is a Claude Code plugin. This repo is the plugin and its own marketplace.
 
 Layout:
-- `bin/brigade.js`: executable entry, calls `main` from `src/cli.js`.
-- `src/cli.js`: argument parsing, output summary.
-- `src/init.js`: `runInit`, the whole init flow and its questions.
-- `src/detect.js`: detects git repo, default branch, package manager, commit convention, language.
-- `src/stacks.js`: registry of stacks (`templates/<stack>/`) and stack detection (default: `web`).
-- `src/conventions.js`: commit conventions and their `format` text.
-- `src/install.js`: rendering, file installation, manifest, appended lines, local settings.
-- `src/prompt.js`: prompts (`@clack/prompts`), with a non-interactive mode that takes the first option.
-- `src/version.js`: package version and `compareVersions`.
-- `templates/web/`: the kit, copied as is into the project (same relative paths) with placeholders rendered.
-- `test/`: `node:test` suites (`install`, `guard`, `dogfood`).
-- `.claude/`: this repo's own install, the rendered copy of `templates/web/`.
+- `.claude-plugin/`: `plugin.json` (name, version) and `marketplace.json` (this repo as a marketplace).
+- `agents/`: the three subagents: `commis` (code, test first), `chef-de-partie` (read-only review), `aboyeur` (git and worktrees).
+- `skills/`: the workflow skills, the disciplines and the kept ones (`audit`, `debug`), one folder each with a `SKILL.md`.
+- `commands/`: `/brigade:init`, `/brigade:settings` and `/brigade:migrate`, as prompts.
+- `hooks/`:
+  - `hooks.json`: registers the three hooks.
+  - `run-node.sh`: launcher that finds `node` and fails open when it is missing.
+  - `session-start.mjs`: injects the bootstrap and the project context.
+  - `git-guard.mjs`: PreToolUse on Bash, allows, asks or denies git commands.
+  - `edit-guard.mjs`: PreToolUse on Edit, Write, MultiEdit and NotebookEdit, keeps the main session out of the code.
+- `test/`: `node:test` suites:
+  - `agents.test.js`: agent frontmatter and key phrases.
+  - `commands.test.js`: command frontmatter and cross-references.
+  - `edit-guard.test.js`: the edit guard.
+  - `guard.test.js`: the git guard.
+  - `hooks.test.js`: `hooks.json`.
+  - `plugin.test.js`: plugin and marketplace manifests.
+  - `run-node.test.js`: the launcher.
+  - `session-start.test.js`: the session start hook.
+  - `settings.test.js`: the dogfood `.claude/settings.json`.
+  - `skills.test.js`: skill frontmatter, key phrases and cross-references.
+- `.claude/`: this repo's own project config (`brigade.json`, `settings.json`) and context (decisions, architecture, features, audits).
 
-Init flow (`runInit`):
-1. Detect the stack and read the manifest `.claude/brigade.json` if any.
-2. If already installed, ask: update or keep (keep writes nothing).
-3. Ask the answers (each one detected first, previous answer wins).
-4. `installFiles` renders and writes the kit.
-5. `writeManifest` stores version, stack, answers and file hashes.
-6. `appendMissingLines` adds the Claude lines to `.gitignore` and `.gitattributes`.
-7. `writeLocalSettings` stores the personal reply language in `.claude/settings.local.json`.
+Session start flow:
+1. Claude Code starts, resumes, clears or compacts the session and runs `session-start.mjs` through `run-node.sh`.
+2. The hook reads `skills/using-brigade/SKILL.md` as the bootstrap.
+3. It adds `.claude/brigade.json`, the current branch, the feature folder of the branch (goal, next step), the open audits and `decisions.md`.
+4. It returns them as `additionalContext`, and the banner with the plugin version as `systemMessage`.
+5. Each part is dropped alone on error: the hook never fails the session.
 
-File states (`installFiles`):
-- `created`: the target does not exist.
-- `unchanged`: the target already equals the rendered content.
-- `updated`: the target equals what Brigade last wrote (manifest hash), so it is overwritten.
-- `proposed`: the target was edited, so the new content goes to `<file>.proposed`.
-- `kept`: write-once file (`.claude/context/decisions.md`) that exists and differs: never touched.
-
-Placeholders: `__DEFAULT_BRANCH__`, `__BASE_BRANCH__`, `__PACKAGE_MANAGER__`, `__COMMIT_FORMAT__`, `__REPLY_LANGUAGE__`, `__CODE_LANGUAGE__`, `__DOCS_LANGUAGE__`. Unknown ones are left as is.
+Guard decision: each guard reads the tool call from stdin. A call with an `agent_id` comes from a subagent; without it, from the main session. The git guard lets only `brigade:aboyeur` write to git and asks or denies the risky commands. The edit guard denies the main session any edit outside `~/.claude/` and the temp folder.
 
 ## Conventions
 
 - ES modules, 4-space indent, single quotes, short English comments.
-- A new stack = a folder in `templates/` plus one entry in `src/stacks.js`.
-- Changing `templates/web/` means re-rendering the same change in `.claude/` (the dogfood test fails otherwise).
+- Skills, agents and commands are prompts: tests check their frontmatter, key phrases and cross-references.
+- A subagent does not get the session context: briefs and .claude/brigade.json carry what it needs.
