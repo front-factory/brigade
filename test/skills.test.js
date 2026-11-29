@@ -84,3 +84,48 @@ for (const [
         }
     });
 }
+
+test('skill debug: content', () => {
+    const text = read('debug');
+
+    for (const needle of [
+        'No fix without a root cause',
+        'brigade:audit'
+    ]) {
+        assert.ok(text.includes(needle), `debug lacks "${needle}"`);
+    }
+});
+
+test('skill audit: content', () => {
+    const text = read('audit');
+
+    for (const needle of [
+        'template.md',
+        'Status: closed'
+    ]) {
+        assert.ok(text.includes(needle), `audit lacks "${needle}"`);
+    }
+});
+
+test('cross-references name existing skills or agents', () => {
+    const files = [
+        ...folders.map((folder) => join(SKILLS, folder, 'SKILL.md')),
+        ...readdirSync(join(ROOT, 'agents'))
+            .filter((file) => file.endsWith('.md'))
+            .map((file) => join(ROOT, 'agents', file))
+    ];
+    const agents = readdirSync(join(ROOT, 'agents')).map((file) => file.replace(/\.md$/, ''));
+
+    for (const file of files) {
+        const text = readFileSync(file, 'utf8');
+
+        for (const match of text.matchAll(/(?<!\/)brigade:([a-z][a-z-]*)/g)) {
+            const ref = match[1];
+
+            assert.ok(
+                folders.includes(ref) || agents.includes(ref),
+                `${file} references unknown brigade:${ref}`
+            );
+        }
+    }
+});
