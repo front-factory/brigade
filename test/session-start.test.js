@@ -84,18 +84,54 @@ test('the options come from the flat brigade.json, in file order', () => {
     assert.ok(context.includes('Project options (.claude/brigade.json):\n- defaultBranch: main\n- baseBranch: develop\n- packageManager: npm'));
 });
 
-test('a missing or invalid brigade.json says the project is not set up', () => {
+test('a missing or invalid brigade.json falls back to the detected options', () => {
     for (const options of [
         null,
         '{ nope'
     ]) {
-        const output = start(project({
+        const cwd = project({
             options
-        }));
+        });
 
-        assert.ok(contextOf(output).includes('Brigade is not set up in this project: propose /brigade:init before any other work.'));
-        assert.equal(output.systemMessage, `Brigade v${VERSION} (not set up: run /brigade:init)`);
+        execFileSync('git', [
+            'checkout',
+            '-q',
+            '-b',
+            'main'
+        ], {
+            cwd
+        });
+
+        execFileSync('git', [
+            '-c',
+            'user.name=t',
+            '-c',
+            'user.email=t@t',
+            'commit',
+            '-q',
+            '--allow-empty',
+            '-m',
+            'init'
+        ], {
+            cwd
+        });
+
+        const output = start(cwd);
+
+        assert.ok(contextOf(output).includes('Project options (detected; /brigade:init can freeze them in .claude/brigade.json):\n- defaultBranch: main'));
+        assert.ok(!contextOf(output).includes('not set up'));
+        assert.equal(output.systemMessage, `Brigade v${VERSION}`);
     }
+});
+
+test('nothing detected says so', () => {
+    const output = start(project({
+        options: null,
+        git: false
+    }));
+
+    assert.ok(contextOf(output).includes('Project options: none detected.'));
+    assert.equal(output.systemMessage, `Brigade v${VERSION}`);
 });
 
 test('the branch, the feature and the open audits are injected', () => {
@@ -189,11 +225,12 @@ test('unknown keys and non-string values are not printed', () => {
     assert.ok(!context.includes('buildCommand'));
 });
 
-test('an empty options object counts as not set up', () => {
+test('an empty options object falls back to the detected options', () => {
     const output = start(project({
-        options: {}
+        options: {},
+        git: false
     }));
 
-    assert.ok(contextOf(output).includes('Brigade is not set up in this project'));
-    assert.equal(output.systemMessage, `Brigade v${VERSION} (not set up: run /brigade:init)`);
+    assert.ok(contextOf(output).includes('Project options: none detected.'));
+    assert.equal(output.systemMessage, `Brigade v${VERSION}`);
 });

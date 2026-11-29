@@ -3,8 +3,8 @@
 // Reads the hook payload on stdin; `agent_type` is set for subagents and absent for the main session.
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { projectOptions } from './options.mjs';
 
 const words = (list) => new Set(list.split(' '));
 
@@ -495,7 +495,7 @@ export function decide({ command, agent, branch: initial, protectedBranches, ali
         } else if ((git.sub === 'tag' || git.sub === 'branch') && flag(git.rest, '-\\w*f\\w*|--force')) {
             raise('ask', `git ${git.sub} --force moves an existing ${git.sub}: confirm.`);
         } else if (ON_PROTECTED.has(git.sub) && protectedBranches === null) {
-            raise('ask', 'Protected branches unknown (.claude/brigade.json missing or invalid): confirm.');
+            raise('ask', 'Protected branches unknown (none in .claude/brigade.json and none detected): confirm.');
         } else if (ON_PROTECTED.has(git.sub) && here === null) {
             raise('ask', 'Branch unknown after a switch or checkout that cannot be analysed: confirm.');
         } else if (ON_PROTECTED.has(git.sub) && hit !== undefined) {
@@ -555,16 +555,27 @@ function aliasValue(cwd, name) {
     }
 }
 
+// The protected branches: the default and the reference branch of the project options (.claude/brigade.json over the
+// detected ones). `null` when they are unknown (1.x manifest, nothing found): the guard asks.
 // BRIGADE_UNPROTECT_REFERENCE_BRANCH=1 (personal, in .claude/settings.local.json) lifts the reference branch only.
 export function protectedBranches(root, env = process.env) {
     try {
-        const config = JSON.parse(readFileSync(join(root, '.claude', 'brigade.json'), 'utf8'));
+        const { source, values } = projectOptions(root);
+
+        if (source === 'legacy') {
+            return null;
+        }
+
         const lifted = env.BRIGADE_UNPROTECT_REFERENCE_BRANCH === '1';
 
-        return [
-            config.defaultBranch,
-            lifted ? null : config.baseBranch
-        ].filter(Boolean);
+        const names = [
+            ...new Set([
+                values.defaultBranch,
+                lifted ? null : values.baseBranch
+            ].filter(Boolean))
+        ];
+
+        return names.length > 0 ? names : null;
     } catch {
         return null;
     }
@@ -595,7 +606,8 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href &
             command: input.tool_input?.command ?? '',
             agent: input.agent_type ?? '',
             branch: currentBranch(input.cwd || root),
-            protectedBranches: protectedBranches(root),
+            // The project options cost several git calls: only read them for a command that mentions git.
+            protectedBranches: /\bgit\b/.test(input.tool_input?.command ?? '') ? protectedBranches(root) : null,
             aliasOf: (name) => aliasValue(input.cwd || root, name)
         })
         : {

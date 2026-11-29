@@ -156,6 +156,12 @@ function script(pkg, manager, name) {
 }
 
 function commitFormat(root) {
+    // No repository, no commits to follow: leave the key out.
+    git(root, [
+        'rev-parse',
+        '--is-inside-work-tree'
+    ]);
+
     try {
         if (COMMITLINT.some(name => existsSync(join(root, name)))) {
             return CONVENTIONAL;

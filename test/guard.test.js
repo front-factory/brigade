@@ -622,6 +622,91 @@ test('BRIGADE_UNPROTECT_REFERENCE_BRANCH=1 lifts the reference branch only', asy
     }
 });
 
+test('protectedBranches detects the branches when there is no brigade.json', async () => {
+    const { execFileSync } = await import('node:child_process');
+    const { mkdtempSync, rmSync } = await import('node:fs');
+    const { tmpdir } = await import('node:os');
+    const { join } = await import('node:path');
+    const { protectedBranches: read } = await import('../hooks/git-guard.mjs');
+    const repo = mkdtempSync(join(tmpdir(), 'brigade-guard-'));
+    const plain = mkdtempSync(join(tmpdir(), 'brigade-guard-'));
+
+    const git = (...args) => execFileSync('git', args, {
+        cwd: repo,
+        stdio: 'ignore'
+    });
+
+    try {
+        git('init', '-q', '-b', 'main');
+        git('-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-q', '--allow-empty', '-m', 'init');
+
+        assert.deepEqual(read(repo, {}), [
+            'main'
+        ]);
+
+        git('branch', 'develop');
+
+        assert.deepEqual(read(repo, {}), [
+            'main',
+            'develop'
+        ]);
+
+        assert.deepEqual(read(repo, {
+            BRIGADE_UNPROTECT_REFERENCE_BRANCH: '1'
+        }), [
+            'main'
+        ]);
+
+        assert.equal(read(plain, {}), null);
+    } finally {
+        rmSync(repo, {
+            recursive: true,
+            force: true
+        });
+
+        rmSync(plain, {
+            recursive: true,
+            force: true
+        });
+    }
+});
+
+test('a command without git prints nothing, in a folder that is not a repo', async () => {
+    const { mkdtempSync, rmSync } = await import('node:fs');
+    const { tmpdir } = await import('node:os');
+    const { join } = await import('node:path');
+    const hook = fileURLToPath(new URL('../hooks/git-guard.mjs', import.meta.url));
+    const plain = mkdtempSync(join(tmpdir(), 'brigade-guard-'));
+
+    try {
+        const result = spawnSync(process.execPath, [
+            hook
+        ], {
+            input: JSON.stringify({
+                agent_type: 'brigade:aboyeur',
+                tool_input: {
+                    command: 'ls'
+                },
+                cwd: plain
+            }),
+            encoding: 'utf8',
+            env: {
+                ...process.env,
+                CLAUDE_PROJECT_DIR: plain,
+                GIT_CEILING_DIRECTORIES: tmpdir()
+            }
+        });
+
+        assert.equal(result.status, 0);
+        assert.equal(result.stdout, '');
+    } finally {
+        rmSync(plain, {
+            recursive: true,
+            force: true
+        });
+    }
+});
+
 test('BRIGADE_GIT_GUARD=off turns the hook off, any other value keeps it', () => {
     const hook = fileURLToPath(new URL('../hooks/git-guard.mjs', import.meta.url));
 

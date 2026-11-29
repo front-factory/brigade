@@ -22,7 +22,7 @@ Spec: spec.md
 - [x] 10a. Release: no npm publish, plugin.json version synced by the version script, CI release job, manifest author and description. Check: npm test.
 - [x] 10b. Docs: README, architecture.md, decisions.md (archive obsolete decisions), close the open audits. Check: npm test and the end-to-end check below.
 - [x] 11a. Shared option detection: hooks/options.mjs. Check: npm test.
-- [ ] 11b. session-start and git-guard use projectOptions: active everywhere, detected options injected, protected branches detected. Check: npm test.
+- [x] 11b. session-start and git-guard use projectOptions: active everywhere, detected options injected, protected branches detected. Check: npm test.
 - [ ] 11c. Briefs carry the options: using-brigade, commis, aboyeur. Check: npm test.
 - [ ] 11d. /brigade:init optional (freezes options, enables for the team), /brigade:migrate asks the scope. Check: npm test.
 - [ ] 11e. Docs and decisions: installed once, active everywhere. Check: npm test.

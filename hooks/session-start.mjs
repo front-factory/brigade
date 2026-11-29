@@ -1,13 +1,14 @@
 #!/usr/bin/env node
 // SessionStart hook: injects the Brigade bootstrap skill and the working context of the project.
 // Prints the standard `hookSpecificOutput.additionalContext` JSON: the `using-brigade` skill, the options of
-// `.claude/brigade.json`, the current branch, the feature folder of the branch (with its goal and next step), the number
+// the project (`.claude/brigade.json` over the detected ones), the current branch, the feature folder of the branch (with its goal and next step), the number
 // of open audits and the team decisions. `systemMessage` (shown to the user) is the banner with the plugin version.
 // It never fails the session: it exits 0 and each part is dropped on its own on error.
 import { execFileSync } from 'node:child_process';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { projectOptions } from './options.mjs';
 
 const HERE = fileURLToPath(new URL('..', import.meta.url));
 
@@ -26,41 +27,6 @@ function bootstrap(pluginRoot) {
         const text = readFileSync(join(pluginRoot, 'skills', 'using-brigade', 'SKILL.md'), 'utf8').replace(/\r\n/g, '\n');
 
         return text.replace(/^---\n[\s\S]*?\n---\n/, '').trim();
-    } catch {
-        return null;
-    }
-}
-
-const OPTIONS = [
-    'defaultBranch',
-    'baseBranch',
-    'packageManager',
-    'testCommand',
-    'buildCommand',
-    'lintCommand',
-    'commitFormat',
-    'codeLanguage',
-    'docsLanguage'
-];
-
-// The known options of the flat 2.0 file, or `legacy` for a 1.x manifest (`answers` or `files`).
-function options(root) {
-    try {
-        const value = JSON.parse(readFileSync(join(root, '.claude', 'brigade.json'), 'utf8'));
-
-        if (value === null || typeof value !== 'object' || Array.isArray(value)) {
-            return null;
-        }
-
-        const isObject = (item) => item !== null && typeof item === 'object';
-
-        return {
-            legacy: isObject(value.answers) || isObject(value.files),
-            entries: OPTIONS.filter((key) => typeof value[key] === 'string' && value[key] !== '').map((key) => [
-                key,
-                value[key]
-            ])
-        };
     } catch {
         return null;
     }
@@ -151,7 +117,8 @@ function openAudits(root) {
 
 export function message(root, pluginRoot = process.env.CLAUDE_PLUGIN_ROOT || HERE) {
     const current = version(pluginRoot);
-    const set = options(root);
+    const set = projectOptions(root);
+    const entries = Object.entries(set.values);
     const lines = [];
     const skill = bootstrap(pluginRoot);
 
@@ -159,15 +126,20 @@ export function message(root, pluginRoot = process.env.CLAUDE_PLUGIN_ROOT || HER
         lines.push('<brigade>', skill, '</brigade>');
     }
 
-    if (set?.legacy) {
+    if (set.source === 'legacy') {
         lines.push('A Brigade 1.x install is in this project: propose /brigade:migrate before any other work.');
-    } else if (set?.entries.length > 0) {
-        lines.push('Project options (.claude/brigade.json):', ...set.entries.map(([
-            key,
-            value
-        ]) => `- ${key}: ${value}`));
+    } else if (entries.length === 0) {
+        lines.push('Project options: none detected.');
     } else {
-        lines.push('Brigade is not set up in this project: propose /brigade:init before any other work.');
+        lines.push(
+            set.source === 'file'
+                ? 'Project options (.claude/brigade.json):'
+                : 'Project options (detected; /brigade:init can freeze them in .claude/brigade.json):',
+            ...entries.map(([
+                key,
+                value
+            ]) => `- ${key}: ${value}`)
+        );
     }
 
     const name = branch(root);
@@ -194,13 +166,7 @@ export function message(root, pluginRoot = process.env.CLAUDE_PLUGIN_ROOT || HER
         lines.push('Team decisions (.claude/context/decisions.md):', ...rules);
     }
 
-    let suffix = ' (not set up: run /brigade:init)';
-
-    if (set?.legacy) {
-        suffix = ' (1.x install: run /brigade:migrate)';
-    } else if (set?.entries.length > 0) {
-        suffix = '';
-    }
+    const suffix = set.source === 'legacy' ? ' (1.x install: run /brigade:migrate)' : '';
 
     return {
         context: lines.join('\n'),

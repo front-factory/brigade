@@ -200,3 +200,9 @@ test('a folder that is not a git repo does not throw', () => {
     assert.equal(source, 'detected');
     assert.equal(values.defaultBranch, undefined);
 });
+
+test('a folder that is not a git repo has no commitFormat', () => {
+    const root = mkdtempSync(join(tmpdir(), 'brigade-options-'));
+
+    assert.equal(projectOptions(root).values.commitFormat, undefined);
+});
