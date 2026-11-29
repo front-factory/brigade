@@ -8,8 +8,8 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
-const STATUSLINE = fileURLToPath(new URL('../templates/web/.claude/hooks/statusline.mjs', import.meta.url));
-const SESSION_START = fileURLToPath(new URL('../templates/web/.claude/hooks/session-start.mjs', import.meta.url));
+const STATUSLINE = fileURLToPath(new URL('../hooks/statusline.mjs', import.meta.url));
+const SESSION_START = fileURLToPath(new URL('../hooks/session-start.mjs', import.meta.url));
 
 function project({ version = '1.3.0', head = 'ref: refs/heads/feat/x\n' } = {}) {
     const cwd = mkdtempSync(join(tmpdir(), 'brigade-hook-'));

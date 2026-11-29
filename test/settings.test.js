@@ -7,8 +7,7 @@ import { fileURLToPath } from 'node:url';
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 
 const COPIES = [
-    '.claude/settings.json',
-    'templates/web/.claude/settings.json'
+    '.claude/settings.json'
 ];
 
 for (const copy of COPIES) {

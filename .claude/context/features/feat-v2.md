@@ -35,7 +35,7 @@ Out of scope: harnesses other than Claude Code, stacks, editing the kit inside e
 ## Steps
 
 - [x] 1. Verify plugin capabilities (statusLine from a plugin, `agent_type` in the PreToolUse payload for Edit/Write, agent and skill namespacing, local `./` marketplace source, SessionStart matcher `startup|clear|compact`) and record the answers in Notes. Files: this file. Check: each question has an answer with its source.
-- [ ] 2. Plugin skeleton: add `.claude-plugin/plugin.json` and `marketplace.json`. Remove `bin/`, `src/`, `templates/` and the CLI tests (cli, install, prompt, ui, uninstall, pack, detect, dogfood). Remove `@clack/prompts` in a separate `build(deps)` commit. Check: `npm test` passes on the remaining tests.
+- [x] 2. Plugin skeleton: add `.claude-plugin/plugin.json` and `marketplace.json`. Remove `bin/`, `src/`, `templates/` and the CLI tests (cli, install, prompt, ui, uninstall, pack, detect, dogfood). Remove `@clack/prompts` in a separate `build(deps)` commit. Check: `npm test` passes on the remaining tests.
 - [ ] 3. Hooks: move git-guard, run-node and session-start to `hooks/` with `hooks.json` and `${CLAUDE_PLUGIN_ROOT}`. Add `edit-guard.mjs`. Allow `git worktree add/remove` for aboyeur. Write the tests first and see them fail. Check: `npm test`.
 - [ ] 4. Agents: commis (TDD, `verified:` line), chef-de-partie (new reviewer), aboyeur (git, worktrees), renamed from the 1.x implementer and git-operator. Check: agent text tests in `npm test`.
 - [ ] 5. Bootstrap: the `using-brigade` skill, adapted from `rules/brigade.md`, injected by `session-start.mjs` with the options and the context. Test the injected text first. Check: `npm test`.

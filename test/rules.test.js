@@ -7,8 +7,7 @@ import { fileURLToPath } from 'node:url';
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 
 const PREFIXES = [
-    '.claude',
-    'templates/web/.claude'
+    '.claude'
 ];
 
 const read = (prefix, path) => readFileSync(join(ROOT, prefix, path), 'utf8');

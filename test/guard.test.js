@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { test } from 'node:test';
-import { decide, guardOff } from '../templates/web/.claude/hooks/git-guard.mjs';
+import { decide, guardOff } from '../hooks/git-guard.mjs';
 
 const protectedBranches = [
     'main',
@@ -397,7 +397,7 @@ test('git-operator is asked when the protected branches are unknown', () => {
 });
 
 test('an unreadable hook payload asks and exits cleanly', () => {
-    const hook = fileURLToPath(new URL('../templates/web/.claude/hooks/git-guard.mjs', import.meta.url));
+    const hook = fileURLToPath(new URL('../hooks/git-guard.mjs', import.meta.url));
 
     for (const input of [
         '{bad',
@@ -573,7 +573,7 @@ test('BRIGADE_UNPROTECT_REFERENCE_BRANCH=1 lifts the reference branch only', asy
     const { mkdtempSync, mkdirSync, writeFileSync, rmSync } = await import('node:fs');
     const { tmpdir } = await import('node:os');
     const { join } = await import('node:path');
-    const { protectedBranches: read } = await import('../templates/web/.claude/hooks/git-guard.mjs');
+    const { protectedBranches: read } = await import('../hooks/git-guard.mjs');
     const root = mkdtempSync(join(tmpdir(), 'brigade-guard-'));
 
     try {
@@ -626,7 +626,7 @@ test('BRIGADE_UNPROTECT_REFERENCE_BRANCH=1 lifts the reference branch only', asy
 });
 
 test('BRIGADE_GIT_GUARD=off turns the hook off, any other value keeps it', () => {
-    const hook = fileURLToPath(new URL('../templates/web/.claude/hooks/git-guard.mjs', import.meta.url));
+    const hook = fileURLToPath(new URL('../hooks/git-guard.mjs', import.meta.url));
 
     const out = (command, agent, value) => {
         const env = {
@@ -855,7 +855,7 @@ test('guardOff is true only for exactly "off"', () => {
 });
 
 test('the spawned hook prints nothing when off, and the usual decisions otherwise', () => {
-    const hook = fileURLToPath(new URL('../templates/web/.claude/hooks/git-guard.mjs', import.meta.url));
+    const hook = fileURLToPath(new URL('../hooks/git-guard.mjs', import.meta.url));
     const cwd = fileURLToPath(new URL('..', import.meta.url));
 
     const out = (command, agent, value) => {

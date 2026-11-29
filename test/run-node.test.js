@@ -8,7 +8,7 @@ import { dirname, join } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
-const LAUNCHER = fileURLToPath(new URL('../templates/web/.claude/hooks/run-node.sh', import.meta.url));
+const LAUNCHER = fileURLToPath(new URL('../hooks/run-node.sh', import.meta.url));
 const WINDOWS = process.platform === 'win32';
 
 // Git Bash (MSYS) takes a Windows PATH (`;` separated) and turns it into a POSIX one; its path arguments and the
