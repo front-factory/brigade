@@ -93,8 +93,8 @@ test('a missing or invalid brigade.json says the project is not set up', () => {
             options
         }));
 
-        assert.ok(contextOf(output).includes('Brigade is not set up in this project: propose /brigade:brigade-init before any other work.'));
-        assert.equal(output.systemMessage, `Brigade v${VERSION} (not set up: run /brigade:brigade-init)`);
+        assert.ok(contextOf(output).includes('Brigade is not set up in this project: propose /brigade:init before any other work.'));
+        assert.equal(output.systemMessage, `Brigade v${VERSION} (not set up: run /brigade:init)`);
     }
 });
 
@@ -167,10 +167,10 @@ test('a 1.x manifest asks for the migration and prints none of its content', () 
     }));
     const context = contextOf(output);
 
-    assert.ok(context.includes('A Brigade 1.x install is in this project: propose /brigade:brigade-migrate before any other work.'));
+    assert.ok(context.includes('A Brigade 1.x install is in this project: propose /brigade:migrate before any other work.'));
     assert.ok(!context.includes('Project options'));
     assert.ok(!context.includes('sha256-abc123'));
-    assert.equal(output.systemMessage, `Brigade v${VERSION} (1.x install: run /brigade:brigade-migrate)`);
+    assert.equal(output.systemMessage, `Brigade v${VERSION} (1.x install: run /brigade:migrate)`);
 });
 
 test('unknown keys and non-string values are not printed', () => {
@@ -195,5 +195,5 @@ test('an empty options object counts as not set up', () => {
     }));
 
     assert.ok(contextOf(output).includes('Brigade is not set up in this project'));
-    assert.equal(output.systemMessage, `Brigade v${VERSION} (not set up: run /brigade:brigade-init)`);
+    assert.equal(output.systemMessage, `Brigade v${VERSION} (not set up: run /brigade:init)`);
 });

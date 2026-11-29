@@ -160,14 +160,14 @@ export function message(root, pluginRoot = process.env.CLAUDE_PLUGIN_ROOT || HER
     }
 
     if (set?.legacy) {
-        lines.push('A Brigade 1.x install is in this project: propose /brigade:brigade-migrate before any other work.');
+        lines.push('A Brigade 1.x install is in this project: propose /brigade:migrate before any other work.');
     } else if (set?.entries.length > 0) {
         lines.push('Project options (.claude/brigade.json):', ...set.entries.map(([
             key,
             value
         ]) => `- ${key}: ${value}`));
     } else {
-        lines.push('Brigade is not set up in this project: propose /brigade:brigade-init before any other work.');
+        lines.push('Brigade is not set up in this project: propose /brigade:init before any other work.');
     }
 
     const name = branch(root);
@@ -194,10 +194,10 @@ export function message(root, pluginRoot = process.env.CLAUDE_PLUGIN_ROOT || HER
         lines.push('Team decisions (.claude/context/decisions.md):', ...rules);
     }
 
-    let suffix = ' (not set up: run /brigade:brigade-init)';
+    let suffix = ' (not set up: run /brigade:init)';
 
     if (set?.legacy) {
-        suffix = ' (1.x install: run /brigade:brigade-migrate)';
+        suffix = ' (1.x install: run /brigade:migrate)';
     } else if (set?.entries.length > 0) {
         suffix = '';
     }
