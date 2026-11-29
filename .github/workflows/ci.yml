@@ -60,7 +60,7 @@ jobs:
       - name: Test
         run: npm test
 
-  publish:
+  release:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     needs: [ test ]
@@ -70,14 +70,12 @@ jobs:
       contents: write
       issues: write
       pull-requests: write
-      id-token: write
 
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
         with:
           node-version: 24
-          registry-url: https://registry.npmjs.org
           cache: npm
 
       - name: Install Dependencies
@@ -85,7 +83,7 @@ jobs:
         env:
           HUSKY: 0
 
-      # No npm token: @semantic-release/npm authenticates to the registry through the OIDC id-token.
+      # Bumps the plugin version and creates the GitHub release; nothing is published to npm.
       - name: Release
         run: npm run release
         env:

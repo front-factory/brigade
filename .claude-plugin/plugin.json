@@ -2,8 +2,16 @@
     "name": "brigade",
     "version": "1.13.0",
     "description": "Claude Code, organized like a kitchen brigade: a sous-chef plans, a commis cooks, a chef de partie checks, an aboyeur sends it out.",
+    "author": {
+        "name": "Front Factory"
+    },
     "license": "MIT",
     "homepage": "https://github.com/front-factory/brigade#readme",
     "repository": "https://github.com/front-factory/brigade",
-    "keywords": ["claude-code", "workflow", "subagents", "git"]
+    "keywords": [
+        "claude-code",
+        "workflow",
+        "subagents",
+        "git"
+    ]
 }

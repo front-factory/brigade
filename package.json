@@ -1,22 +1,19 @@
 {
     "name": "@frontfactory/brigade",
     "version": "1.13.0",
-    "description": "Claude Code, organized like a kitchen brigade.",
+    "description": "Claude Code, organized like a kitchen brigade: a sous-chef plans, a commis cooks, a chef de partie checks, an aboyeur sends it out.",
     "type": "module",
     "scripts": {
         "prepare": "husky",
         "test": "node --test \"test/*.test.js\"",
         "test:coverage": "node --test --experimental-test-coverage \"test/*.test.js\"",
         "release": "semantic-release",
-        "version": "node -e \"const f='.claude/brigade.json',m=JSON.parse(fs.readFileSync(f));m.version=process.env.npm_package_version;fs.writeFileSync(f,JSON.stringify(m,null,4)+'\\n')\"",
+        "version": "node -e \"const f='.claude-plugin/plugin.json',m=JSON.parse(fs.readFileSync(f));m.version=process.env.npm_package_version;fs.writeFileSync(f,JSON.stringify(m,null,4)+'\\n')\"",
         "lint": "eslint .",
         "lint:fix": "eslint . --fix"
     },
     "engines": {
         "node": ">=24"
-    },
-    "bin": {
-        "brigade": "bin/brigade.js"
     },
     "devDependencies": {
         "@commitlint/cli": "^21.2.4",
@@ -33,9 +30,7 @@
     "keywords": [
         "claude-code",
         "claude",
-        "cli",
-        "scaffold",
-        "git-hooks"
+        "plugin"
     ],
     "license": "MIT",
     "homepage": "https://github.com/front-factory/brigade#readme",
@@ -45,14 +40,5 @@
     "repository": {
         "type": "git",
         "url": "git+https://github.com/front-factory/brigade.git"
-    },
-    "files": [
-        "bin",
-        "src",
-        "templates"
-    ],
-    "publishConfig": {
-        "access": "public",
-        "provenance": true
     }
 }
