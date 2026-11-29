@@ -94,5 +94,6 @@ contains('settings.md', [
 contains('migrate.md', [
     'sha256',
     '.proposed',
-    '/brigade:init'
+    '/brigade:init',
+    'restart the session before the commit'
 ]);

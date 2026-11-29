@@ -21,4 +21,4 @@ description: "Migrate a Brigade 1.x install (the npm kit copied into .claude/) t
    - Added: the plugin entries of `/brigade:init` in `.claude/settings.json`.
    - 1.x feature files (`.claude/context/features/<name>.md`) stay as they are. The 2.0 layout is a folder with `spec.md` and `plan.md`: finish a feature in progress as it is, or move it by hand.
    Ask one question: migrate? Then stop.
-4. **Apply**: on the go, brief `brigade:commis` to apply the plan. List what was done and what is left for the user. Propose the commit in one sentence (`brigade:aboyeur`, on the go), and tell the user to restart the session.
+4. **Apply**: on the go, brief `brigade:commis` to apply the plan. List what was done and what is left for the user. Then tell the user to restart the session before the commit: the 1.x hooks stay loaded until then, and their git guard denies `brigade:aboyeur`. After the restart, the user asks for the commit, and `brigade:aboyeur` makes it on the go.
