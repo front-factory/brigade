@@ -35,5 +35,14 @@ End-to-end check: in a scratch project, add the local marketplace, install the p
   - Always-loaded rules: a plugin cannot ship CLAUDE.md or rules (a CLAUDE.md at the plugin root is not loaded). The SessionStart hook injects the bootstrap through plain stdout or `hookSpecificOutput.additionalContext`, with the matchers `startup|resume|clear|compact` (`fork` also exists).
   - Hook env: `CLAUDE_PLUGIN_ROOT`, `CLAUDE_PLUGIN_DATA` (persistent across updates) and `CLAUDE_PROJECT_DIR`. They are not available in Bash tool commands.
 - 2.0 project config: flat .claude/brigade.json with defaultBranch, baseBranch, packageManager, testCommand, buildCommand, lintCommand, commitFormat (full text), codeLanguage, docsLanguage. Subagents read it themselves: they do not get the SessionStart context.
+- End-to-end check (2026-11-29, headless `claude -p --plugin-dir`, scratch projects under the temp folder):
+  - the bootstrap and options are injected, and the agents are named `brigade:commis`, `brigade:chef-de-partie` and `brigade:aboyeur`;
+  - the main-session Write and `git commit` are denied;
+  - a `brigade:commis` Write passes, which proves `agent_id` is present and that `subagent_type` takes the scoped name;
+  - `brigade:aboyeur` commits on a feature branch with no trailer;
+  - `/brigade:init` detects the options and stops at its confirmation;
+  - `/brigade:migrate` inventories the 1.x files by sha256 and stops at its plan.
+  - Two bugs were found and fixed: the edit guard allowed project files under the temp folder, and the migrate commit was proposed before the restart.
+  - Not covered headless: re-injection after `/compact`, the full feature flow, and an applied migration. These are left for a manual session.
 
 ## Rulings
