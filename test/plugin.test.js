@@ -47,3 +47,12 @@ test('release config commits plugin.json, not brigade.json', () => {
 test('version script syncs plugin.json', () => {
     assert.match(pkg.scripts.version, /\.claude-plugin\/plugin\.json/);
 });
+
+test('plugin icon is a 1024x1024 PNG under 2 MB', () => {
+    const icon = fs.readFileSync(new URL('../.claude-plugin/icon.png', import.meta.url));
+
+    assert.equal(icon.subarray(0, 8).toString('hex'), '89504e470d0a1a0a');
+    assert.equal(icon.readUInt32BE(16), 1024);
+    assert.equal(icon.readUInt32BE(20), 1024);
+    assert.ok(icon.length < 2 * 1024 * 1024);
+});
