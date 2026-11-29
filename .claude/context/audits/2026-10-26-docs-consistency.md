@@ -3,7 +3,7 @@
 Date: 2026-10-26
 Baseline commit: 9ee4a99
 Scope: The published lib: README.md, templates/web/.claude/ (rules, skills, settings, hooks, agents), src/ and bin/. This repo's own `.claude/` (dogfood copy, features, audits, architecture.md) is out of scope.
-Status: open
+Status: closed
 
 ## Findings
 
@@ -20,7 +20,7 @@ Status: open
 | A9 | low | src/cli.js, README.md | No uninstall path: the CLI only knows `init` (plus help/version); the README does not say how to remove Brigade (which files, the manifest, the `.gitignore` lines, `settings.json` merged keys). | fixed | Added `brigade uninstall [--yes] [--dry-run]` (src/uninstall.js, src/cli.js) and a README "Uninstall" section: removes untouched kit files, keeps edited ones, strips the kit entries from a merged settings.json, leaves the .gitignore and .gitattributes lines. Commit: see `git log -- src/uninstall.js`. |
 | A10 | low | eslint.config.js, src/ | The eslint config does not forbid trailing spaces; about 134 lines in `src/` have them (e.g. src/cli.js:8, src/cli.js:31) after commit 77bc06e. | fixed | `@stylistic/no-trailing-spaces` added in eslint.config.js; `lint:fix` applied, `lint` passes. |
 | A11 | low | .github/workflows/ci.yml | CI runs only `npm test`: no lint, no commitlint (same as audit 2026-10-21 R10). | fixed | `Lint` and `Commitlint` steps added to the `test` job (ubuntu-latest, Node 24 only). |
-| A12 | low | src/cli.js, src/stacks.js | Feature ideas not planned yet: monorepo/pnpm workspace detection (2026-10-21 C12), a second stack beyond `web` (the `src/stacks.js` registry is ready). | deferred | |
+| A12 | low | src/cli.js, src/stacks.js | Feature ideas not planned yet: monorepo/pnpm workspace detection (2026-10-21 C12), a second stack beyond `web` (the `src/stacks.js` registry is ready). | wontfix | removed in 2.0: the npm CLI and its templates are gone (plugin) |
 
 ## Notes
 
