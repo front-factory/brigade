@@ -38,6 +38,40 @@ test('a path that only shares the prefix is denied', () => {
     assert.equal(edit(`${tmp}-other`).permissionDecision, 'deny');
 });
 
+test('the main session is denied inside the project even when it lives under tmp', () => {
+    const project = join(tmp, 'proj');
+
+    const decision = decideEdit({
+        agentId: '',
+        filePath: join(project, 'src', 'a.js'),
+        home,
+        tmp,
+        project
+    });
+
+    assert.equal(decision.permissionDecision, 'deny');
+});
+
+test('the scratchpad outside the project stays allowed', () => {
+    assert.equal(decideEdit({
+        agentId: '',
+        filePath: join(tmp, 'other', 'x.md'),
+        home,
+        tmp,
+        project: join(tmp, 'proj')
+    }), null);
+});
+
+test('plans stay allowed with a project elsewhere', () => {
+    assert.equal(decideEdit({
+        agentId: '',
+        filePath: join(home, '.claude', 'plans', 'x.md'),
+        home,
+        tmp,
+        project: join(tmp, 'proj')
+    }), null);
+});
+
 test('the script denies a main-session payload', () => {
     const result = spawnSync(process.execPath, [
         SCRIPT
@@ -47,7 +81,11 @@ test('the script denies a main-session payload', () => {
                 file_path: join(homedir(), 'project', 'a.js')
             }
         }),
-        encoding: 'utf8'
+        encoding: 'utf8',
+        env: {
+            ...process.env,
+            CLAUDE_PROJECT_DIR: join(homedir(), 'project')
+        }
     });
     const { hookSpecificOutput } = JSON.parse(result.stdout);
 

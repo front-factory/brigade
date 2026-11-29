@@ -18,12 +18,17 @@ const inside = (path, folder) => {
     return target === base || target.startsWith(base.endsWith(sep) ? base : base + sep);
 };
 
-export function decideEdit({ agentId, filePath, home, tmp }) {
+export function decideEdit({ agentId, filePath, home, tmp, project }) {
     if (typeof agentId === 'string' && agentId !== '') {
         return null;
     }
 
-    if (typeof filePath === 'string' && filePath !== '' && (inside(filePath, join(home, '.claude')) || inside(filePath, tmp))) {
+    const hasPath = typeof filePath === 'string' && filePath !== '';
+
+    // The project may itself live under tmp or ~/.claude: its files are never an exception.
+    const inProject = hasPath && typeof project === 'string' && project !== '' && inside(filePath, project);
+
+    if (hasPath && !inProject && (inside(filePath, join(home, '.claude')) || inside(filePath, tmp))) {
         return null;
     }
 
@@ -54,7 +59,8 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href &
         agentId: payload.agent_id,
         filePath: payload.tool_input?.file_path ?? payload.tool_input?.notebook_path,
         home: homedir(),
-        tmp: tmpdir()
+        tmp: tmpdir(),
+        project: process.env.CLAUDE_PROJECT_DIR || payload.cwd || process.cwd()
     });
 
     if (decision) {
