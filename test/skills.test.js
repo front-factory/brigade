@@ -129,3 +129,7 @@ test('cross-references name existing skills or agents', () => {
         }
     }
 });
+
+test('using-brigade forbids running git write commands in the main session', () => {
+    assert.match(read('using-brigade'), /never run them yourself/);
+});

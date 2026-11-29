@@ -80,7 +80,8 @@ contains('init.md', [
     'enabledPlugins',
     'extraKnownMarketplaces',
     'git init',
-    'never create'
+    'never create',
+    'subject and body lines 72 characters max'
 ]);
 
 contains('settings.md', [
@@ -95,5 +96,6 @@ contains('migrate.md', [
     'sha256',
     '.proposed',
     '/brigade:init',
-    'restart the session before the commit'
+    'restart the session before the commit',
+    'no git guard'
 ]);

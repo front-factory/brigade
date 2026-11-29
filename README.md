@@ -113,7 +113,7 @@ Run `/brigade:migrate`. It shows a plan and waits for your go.
 - Converted: your answers become the flat `.claude/brigade.json`, and the plugin entries are added to `.claude/settings.json`.
 - 1.x feature files stay as they are.
 
-Restart the session before the migration is committed: the 1.x hooks stay loaded until then, and their git guard denies `brigade:aboyeur`.
+Restart the session before the migration is committed: until then, the session has no git guard, because the 1.x hook scripts are gone and the plugin's hooks are not loaded yet.
 
 The npm package `@frontfactory/brigade` is deprecated.
 

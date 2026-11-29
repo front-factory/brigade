@@ -4,7 +4,7 @@
     "packageManager": "npm",
     "testCommand": "npm test",
     "lintCommand": "npm run lint",
-    "commitFormat": "Conventional Commits: `type(scope): description` with the types `feat` (new feature), `fix` (bug fix), `build`, `chore`, `ci`, `docs`, `perf`, `refactor`, `revert`, `style`, `test`; the scope is optional, a noun naming a section of the codebase; breaking change (major): `!` before the colon or a footer `BREAKING CHANGE: <description>`; the body starts after one blank line; imperative mood, 72 characters max.",
+    "commitFormat": "Conventional Commits: `type(scope): description` with the types `feat` (new feature), `fix` (bug fix), `build`, `chore`, `ci`, `docs`, `perf`, `refactor`, `revert`, `style`, `test`; the scope is optional, a noun naming a section of the codebase; breaking change (major): `!` before the colon or a footer `BREAKING CHANGE: <description>`; the body starts after one blank line; imperative mood; subject and body lines 72 characters max.",
     "codeLanguage": "English",
     "docsLanguage": "English"
 }

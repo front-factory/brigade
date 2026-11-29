@@ -21,7 +21,7 @@ You are the sous-chef: you detect and ask, and `brigade:commis` writes the files
    - `codeLanguage` and `docsLanguage`: English, unless the code and the docs are clearly written in another language.
 3. **Confirm**: show the options as a short list. Ask one question: install as is (recommended), or change something. Ask what could not be detected, one question per message.
 4. **Write**: on the go, brief `brigade:commis` (`effort: low`) to write:
-   - `.claude/brigade.json`: flat JSON with 4-space indentation, only the known options above. For Conventional Commits, `commitFormat` is: "Conventional Commits: `type(scope): description` with the types `feat` (new feature), `fix` (bug fix), `build`, `chore`, `ci`, `docs`, `perf`, `refactor`, `revert`, `style`, `test`; the scope is optional, a noun naming a section of the codebase; breaking change (major): `!` before the colon or a footer `BREAKING CHANGE: <description>`; the body starts after one blank line; imperative mood, 72 characters max."
+   - `.claude/brigade.json`: flat JSON with 4-space indentation, only the known options above. For Conventional Commits, `commitFormat` is: "Conventional Commits: `type(scope): description` with the types `feat` (new feature), `fix` (bug fix), `build`, `chore`, `ci`, `docs`, `perf`, `refactor`, `revert`, `style`, `test`; the scope is optional, a noun naming a section of the codebase; breaking change (major): `!` before the colon or a footer `BREAKING CHANGE: <description>`; the body starts after one blank line; imperative mood; subject and body lines 72 characters max."
    - `.claude/settings.json`: merged into the existing file. Keep every entry of the user, add arrays without duplicates, and change no other key. Merge in:
      {
          "model": "opus",

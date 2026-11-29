@@ -55,6 +55,7 @@ Red flags. These thoughts mean you are skipping a skill:
 
 ## Git
 
+- Only `brigade:aboyeur` runs git write commands. If it is missing or fails, never run them yourself, whatever the reason: say so and stop.
 - The `defaultBranch` and `baseBranch` of `.claude/brigade.json` are protected. Writing on them needs the user's confirmation.
 - Outside a plan in progress, propose each commit in one sentence once its work is verified, and call the aboyeur only on the user's go. The user can ask for a commit at any moment.
 - Pushing needs the user's go. At the end of a session or on a pause, if commits are not pushed, propose the push in one sentence.
