@@ -13,17 +13,17 @@ Rebuild Brigade from scratch as a Claude Code plugin. Keep what makes Brigade di
 
 Chosen approach:
 - Distribution: a plugin, with this repo as its own marketplace. A project enables it through `enabledPlugins` and `extraKnownMarketplaces` in a committed `.claude/settings.json`. The npm CLI and its copy machinery (manifest hashes, `.proposed`, uninstall, dogfood rendering, stacks, placeholders) are removed.
-- Autonomy: after the go on the plan, steps run one after another, each reviewed by the `reviewer` subagent. Execution stops only on a blocking ambiguity, an irreversible or security-sensitive action, or before a commit or push, which always need the user's go.
+- Autonomy: after the go on the plan, steps run one after another, each reviewed by the `chef-de-partie` subagent. Execution stops only on a blocking ambiguity, an irreversible or security-sensitive action, or before a commit or push, which always need the user's go.
 - Main session never writes code. `defaultMode: plan` is dropped. A PreToolUse hook on Edit, Write and NotebookEdit blocks the main session (no `agent_type` in the payload, the same mechanism as `git-guard.mjs`). Plan files under `~/.claude/plans/` stay allowed.
 - TDD is mandatory everywhere. Without tests, the first step of a feature sets them up.
 - Feature tracking in 2.0: `.claude/context/features/<branch>/spec.md` and `plan.md` (ticked steps), committed with the branch and removed at the end.
-- Worktrees always: `git-operator` creates each feature branch in a worktree, with a clean install and test baseline, and removes it when the branch is finished.
+- Worktrees always: `aboyeur` creates each feature branch in a worktree, with a clean install and test baseline, and removes it when the branch is finished.
 - Scope: generic (no stacks), Claude Code only. `/brigade-init` detects or sets the package manager and the test and build commands.
 - Migration from 1.x: a `/brigade-migrate` command. The npm package gets deprecated by the user after the release.
 
 Target layout at the repo root:
 - `.claude-plugin/plugin.json`, `.claude-plugin/marketplace.json`
-- `agents/`: implementer (sonnet), reviewer (sonnet: spec compliance, then quality), git-operator (haiku, plus worktrees)
+- `agents/`: commis (sonnet, writes the code), chef-de-partie (sonnet, reviews each step: spec compliance, then quality), aboyeur (haiku, git and worktrees). The main session is the sous-chef: it plans, briefs and verifies, and never writes code. The user is the chef de cuisine.
 - `skills/`: using-brigade (bootstrap), brainstorming, writing-plans, executing-plans, test-driven-development, verification-before-completion, using-worktrees, finishing-branch, debug, audit
 - `commands/`: brigade-init, brigade-settings, brigade-migrate
 - `hooks/`: hooks.json, run-node.sh, git-guard.mjs, session-start.mjs, edit-guard.mjs
@@ -36,20 +36,21 @@ Out of scope: harnesses other than Claude Code, stacks, editing the kit inside e
 
 - [x] 1. Verify plugin capabilities (statusLine from a plugin, `agent_type` in the PreToolUse payload for Edit/Write, agent and skill namespacing, local `./` marketplace source, SessionStart matcher `startup|clear|compact`) and record the answers in Notes. Files: this file. Check: each question has an answer with its source.
 - [ ] 2. Plugin skeleton: add `.claude-plugin/plugin.json` and `marketplace.json`. Remove `bin/`, `src/`, `templates/` and the CLI tests (cli, install, prompt, ui, uninstall, pack, detect, dogfood). Remove `@clack/prompts` in a separate `build(deps)` commit. Check: `npm test` passes on the remaining tests.
-- [ ] 3. Hooks: move git-guard, run-node and session-start to `hooks/` with `hooks.json` and `${CLAUDE_PLUGIN_ROOT}`. Add `edit-guard.mjs`. Allow `git worktree add/remove` for git-operator. Write the tests first and see them fail. Check: `npm test`.
-- [ ] 4. Agents: implementer (TDD, `verified:` line), reviewer (new), git-operator (worktrees). Check: agent text tests in `npm test`.
+- [ ] 3. Hooks: move git-guard, run-node and session-start to `hooks/` with `hooks.json` and `${CLAUDE_PLUGIN_ROOT}`. Add `edit-guard.mjs`. Allow `git worktree add/remove` for aboyeur. Write the tests first and see them fail. Check: `npm test`.
+- [ ] 4. Agents: commis (TDD, `verified:` line), chef-de-partie (new reviewer), aboyeur (git, worktrees), renamed from the 1.x implementer and git-operator. Check: agent text tests in `npm test`.
 - [ ] 5. Bootstrap: the `using-brigade` skill, adapted from `rules/brigade.md`, injected by `session-start.mjs` with the options and the context. Test the injected text first. Check: `npm test`.
 - [ ] 6. Workflow skills: brainstorming, writing-plans, executing-plans, test-driven-development, verification-before-completion, using-worktrees, finishing-branch. Check: skill text tests in `npm test`.
-- [ ] 7. Kept skills: debug and audit, adapted to the new paths and the reviewer. Check: `npm test`.
+- [ ] 7. Kept skills: debug and audit, adapted to the new paths and the chef-de-partie. Check: `npm test`.
 - [ ] 8. Commands: `/brigade-init`, `/brigade-settings`, `/brigade-migrate`. Check: manual run in a scratch project.
 - [ ] 9. Dogfood: remove the 1.x kit from this repo's `.claude/`, enable the local plugin, adapt `test/rules.test.js` and `test/settings.test.js`. Check: `npm test` and a session in this repo shows the injected context.
 - [ ] 10. Release and docs: `release.config.js` (no npm publish, plugin.json version sync), `package.json` (`private`, no `bin`), README, `architecture.md`, `decisions.md` (archive the obsolete decisions, add the new ones), close or archive the open audits. The last commit carries `BREAKING CHANGE`. Check: `npm test` and the end-to-end check below.
 
-End-to-end check: in a scratch project, add the local marketplace, install the plugin, run `/brigade-init`, restart. Then confirm five things: the context is injected at start and after `/compact`; a main-session Edit is denied and an implementer Edit passes; a main-session `git commit` is denied; a mini feature goes through spec, plan, worktree, reviewed TDD steps, the commit go and finishing; `/brigade-migrate` works on a copy of a 1.13 project.
+End-to-end check: in a scratch project, add the local marketplace, install the plugin, run `/brigade-init`, restart. Then confirm five things: the context is injected at start and after `/compact`; a main-session Edit is denied and a commis Edit passes; a main-session `git commit` is denied; a mini feature goes through spec, plan, worktree, reviewed TDD steps, the commit go and finishing; `/brigade-migrate` works on a copy of a 1.13 project.
 
 ## Decisions and open questions
 
 - This feature runs under the 1.x kit, so its state lives in this single file. The 2.0 spec/plan layout applies once the plugin is in place.
+- Role names follow the kitchen brigade hierarchy: commis (implementer), chef-de-partie (reviewer), aboyeur (git). The main session is the sous-chef and the user is the chef de cuisine. Each role checks the one below it.
 
 ## Notes
 
@@ -57,7 +58,7 @@ End-to-end check: in a scratch project, add the local marketplace, install the p
   - statusLine: a plugin cannot set it (no settings in plugin.json). `/brigade-init` writes it into the project `.claude/settings.json`.
   - Permissions: a plugin cannot set them. `/brigade-init` writes allow/ask/deny into the project `.claude/settings.json`. Plugin hooks enforce the guards with `permissionDecision`.
   - Subagent detection: the hook input has `agent_id` (set only inside a subagent) and `agent_type` (also set when a session runs with `--agent`). The guards must use `agent_id` to tell the main session from a subagent. `git-guard.mjs` currently uses `agent_type`: fix this in step 3. Per-tool presence (Edit, Write, NotebookEdit) is not documented: cover it with a manual test.
-  - Naming: components are namespaced `brigade:<name>` (agents `brigade:implementer`, skills `/brigade:<dir>`, commands `/brigade:<file>`). Plugin agents support `model` and `effort`, but not `hooks`, `mcpServers` or `permissionMode`. The `subagent_type` with the scoped name still needs a manual test.
+  - Naming: components are namespaced `brigade:<name>` (agents `brigade:commis`, skills `/brigade:<dir>`, commands `/brigade:<file>`). Plugin agents support `model` and `effort`, but not `hooks`, `mcpServers` or `permissionMode`. The `subagent_type` with the scoped name still needs a manual test.
   - Marketplace: `.claude-plugin/marketplace.json` `{"name": "brigade", "owner": {...}, "plugins": [{"name": "brigade", "source": "./"}]}`. In the project settings, use `extraKnownMarketplaces: {"<name>": {"source": {"source": "directory", "path": "./"}}}` and `enabledPlugins: {"brigade@<name>": true}`. Entries apply only in a trusted folder. The relative `./` path still needs a manual test, with an absolute path as the fallback. Validate with `claude plugin validate`.
   - Always-loaded rules: a plugin cannot ship CLAUDE.md or rules (a CLAUDE.md at the plugin root is not loaded). The SessionStart hook injects the bootstrap through plain stdout or `hookSpecificOutput.additionalContext`, with the matchers `startup|resume|clear|compact` (`fork` also exists).
   - Hook env: `CLAUDE_PLUGIN_ROOT`, `CLAUDE_PLUGIN_DATA` (persistent across updates) and `CLAUDE_PROJECT_DIR`. They are not available in Bash tool commands.
