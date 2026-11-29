@@ -22,3 +22,4 @@
 - Releases are automated by semantic-release from Conventional Commits, with no npm publish: the `version` script syncs `.claude-plugin/plugin.json`. Version and CHANGELOG are never edited by hand.
 - `node_modules` stays readable: a targeted read of the installed version beats web docs; broad searches skip it through `.gitignore`.
 - This repo dogfoods the plugin through a directory marketplace (`./`); `test/settings.test.js` guards the dogfood config.
+- The edit guard checks the project before its exceptions: a project under the temp folder stays guarded.

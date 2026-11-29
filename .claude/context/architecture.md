@@ -7,7 +7,7 @@
 Brigade is a Claude Code plugin. This repo is the plugin and its own marketplace.
 
 Layout:
-- `.claude-plugin/`: `plugin.json` (name, version) and `marketplace.json` (this repo as a marketplace).
+- `.claude-plugin/`: `plugin.json` (name, version), `marketplace.json` (this repo as a marketplace) and `icon.png`.
 - `agents/`: the three subagents: `commis` (code, test first), `chef-de-partie` (read-only review), `aboyeur` (git and worktrees).
 - `skills/`: the workflow skills, the disciplines and the kept ones (`audit`, `debug`), one folder each with a `SKILL.md`.
 - `commands/`: `/brigade:init`, `/brigade:settings` and `/brigade:migrate`, as prompts.
@@ -37,7 +37,7 @@ Session start flow:
 4. It returns them as `additionalContext`, and the banner with the plugin version as `systemMessage`.
 5. Each part is dropped alone on error: the hook never fails the session.
 
-Guard decision: each guard reads the tool call from stdin. A call with an `agent_id` comes from a subagent; without it, from the main session. The git guard lets only `brigade:aboyeur` write to git and asks or denies the risky commands. The edit guard denies the main session any edit outside `~/.claude/` and the temp folder.
+Guard decision: each guard reads the tool call from stdin. A call with an `agent_id` comes from a subagent; without it, from the main session. The git guard lets only `brigade:aboyeur` write to git and asks or denies the risky commands. The edit guard denies the main session any path inside the project, then allows `~/.claude/` and the temp folder outside it.
 
 ## Conventions
 

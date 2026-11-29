@@ -25,6 +25,10 @@ Why work this way:
 
 For a team, commit `.claude/settings.json`: teammates are prompted to install the plugin when they trust the folder.
 
+## Update and remove
+
+Updates and removal go through `/plugin` (the marketplace `brigade`, the plugin `brigade@brigade`). After removing the plugin, a project keeps `.claude/brigade.json`, the plugin entries in `.claude/settings.json` and its context files. Delete them yourself if you want.
+
 ## What you get
 
 Roles:
@@ -77,7 +81,7 @@ Project files:
 1. `brainstorming`: questions, approaches, then a spec you approve.
 2. `writing-plans`: a plan of small steps.
 3. `using-worktrees`: the feature gets its own branch and worktree.
-4. `executing-plans`: after your go on the plan, each step goes to a fresh commis, is reviewed by the chef de partie and committed. Two failed review rounds escalate to Opus, and a final Opus review covers the branch.
+4. `executing-plans`: after your go on the plan, each step goes to a fresh commis, is reviewed by the chef de partie and committed. Your go covers the commit of each reviewed step, never a push. Two failed review rounds escalate to Opus, and a final Opus review covers the branch.
 5. `finishing-branch`: final check, then pull request, local merge, keep or discard.
 
 TDD is mandatory. Small work skips the feature flow and ends with a commit on the current branch.
@@ -90,7 +94,7 @@ The guards are safety nets, not security boundaries. The git guard parses the te
 - `push`, `merge`, `rebase` and recoverable discards (`restore`, `checkout --`, `branch -D`, `stash drop`, `tag -d`) ask for confirmation.
 - Irreversible commands (`reset --hard`, force push, `clean -f`, history rewrites) are denied.
 - The default branch and the reference branch are protected.
-- The edit guard keeps the main session out of the code, except `~/.claude/` and the temp folder.
+- The edit guard keeps the main session out of the code: a path inside the project is always denied, even when the project lives in the temp folder. Outside the project, `~/.claude/` (plans, memory) and the temp folder stay writable.
 - Both guards tell a subagent from the main session by `agent_id`.
 - `/brigade:settings` sets `BRIGADE_GIT_GUARD=off`, `BRIGADE_EDIT_GUARD=off` and `BRIGADE_UNPROTECT_REFERENCE_BRANCH=1` for you only.
 - The hooks run through a launcher that looks for `node`. If it finds none, it fails open: the guards are off for the session. Add `node` to the PATH of non-interactive shells and restart.
@@ -107,14 +111,25 @@ Run `/brigade:migrate`. It shows a plan and waits for your go.
 - Kept and reported: the kit files you edited.
 - Never touched: `decisions.md`, `architecture.md`, the audits, `CLAUDE.local.md` and `.claude/settings.local.json`.
 - Converted: your answers become the flat `.claude/brigade.json`, and the plugin entries are added to `.claude/settings.json`.
+- 1.x feature files stay as they are.
+
+Restart the session before the migration is committed: the 1.x hooks stay loaded until then, and their git guard denies `brigade:aboyeur`.
 
 The npm package `@frontfactory/brigade` is deprecated.
+
+## Troubleshooting
+
+- Banner `(not set up: run /brigade:init)`: run `/brigade:init`, then restart.
+- Banner `(1.x install: run /brigade:migrate)`: run `/brigade:migrate`.
+- "node was not found", or guards that do nothing: add `node` to the PATH of non-interactive shells and restart.
+- Teammates not prompted for the plugin: the marketplace entries only apply in a trusted folder.
 
 ## Develop
 
 - `npm test` and `npm run lint`. Node >= 24.
 - This repo dogfoods the plugin through a directory marketplace (`./`) in `.claude/settings.json`: trusting the folder loads it.
 - `claude plugin validate .` checks the manifests.
+- Try a working copy without installing it with `claude --plugin-dir <path to this repo>`.
 - Releases: semantic-release on `main` bumps `package.json` and `.claude-plugin/plugin.json` and creates the GitHub release. Nothing is published to npm.
 
 ## License
