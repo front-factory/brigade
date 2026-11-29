@@ -39,7 +39,8 @@ Out of scope: harnesses other than Claude Code, stacks, editing the kit inside e
 - [x] 3. Hooks: move git-guard, run-node and session-start to `hooks/` with `hooks.json` and `${CLAUDE_PLUGIN_ROOT}`. Add `edit-guard.mjs`. Allow `git worktree add/remove` for aboyeur. Write the tests first and see them fail. Check: `npm test`.
 - [x] 4. Agents: commis (TDD, `verified:` line), chef-de-partie (new reviewer), aboyeur (git, worktrees), renamed from the 1.x implementer and git-operator. Check: agent text tests in `npm test`.
 - [x] 5. Bootstrap: the `using-brigade` skill, adapted from `rules/brigade.md`, injected by `session-start.mjs` with the options and the context. Test the injected text first. Check: `npm test`.
-- [ ] 6. Workflow skills: brainstorming, writing-plans, executing-plans, test-driven-development, verification-before-completion, using-worktrees, finishing-branch. Check: skill text tests in `npm test`.
+- [x] 6a. Workflow skills: brainstorming, writing-plans, executing-plans. Files: skills/<name>/SKILL.md, test/skills.test.js. Check: npm test.
+- [ ] 6b. Workflow skills: test-driven-development, verification-before-completion, using-worktrees, finishing-branch. Files: skills/<name>/SKILL.md. Check: npm test.
 - [ ] 7. Kept skills: debug and audit, adapted to the new paths and the chef-de-partie. Check: `npm test`.
 - [ ] 8. Commands: `/brigade-init`, `/brigade-settings`, `/brigade-migrate`. Check: manual run in a scratch project.
 - [ ] 9. Dogfood: remove the 1.x kit from this repo's `.claude/`, enable the local plugin, adapt `test/rules.test.js` and `test/settings.test.js`. Check: `npm test` and a session in this repo shows the injected context.
@@ -51,6 +52,8 @@ End-to-end check: in a scratch project, add the local marketplace, install the p
 
 - This feature runs under the 1.x kit, so its state lives in this single file. The 2.0 spec/plan layout applies once the plugin is in place.
 - Role names follow the kitchen brigade hierarchy: commis (implementer), chef-de-partie (reviewer), aboyeur (git). The main session is the sous-chef and the user is the chef de cuisine. Each role checks the one below it.
+- The go on a plan covers the commit of each reviewed step on the feature branch, never a push.
+- Execution: a fresh commis for each step (SendMessage only for fixes within the step). Each step has a model (haiku for mechanical steps, sonnet otherwise). Escalate to opus after 2 failed review rounds. A final whole-branch review on opus. Decisions taken during execution go under ## Rulings in plan.md, each with its cost if wrong. Not adopted: two separate reviewers and parallel commis.
 
 ## Notes
 

@@ -46,7 +46,7 @@ Red flags. These thoughts mean you are skipping a skill:
 - After the go on a plan, run its steps one after another, without check-ins. Stop only for:
   - an ambiguity that belongs to the user;
   - an irreversible or security-sensitive action;
-  - a commit or a push, which always needs the user's go;
+  - a push, which always needs the user's go (the go on a plan covers the commit of each reviewed step on the feature branch, never a push);
   - a plan too broken to continue.
 - Small work (one sitting, a few files, no design question) skips the feature flow. Brief the commis on the current branch, have the chef de partie review it, then propose the commit.
 - Never read or write secrets (`.env*`, keys, tokens). Validate input on the server side. Never log sensitive data.
@@ -56,7 +56,7 @@ Red flags. These thoughts mean you are skipping a skill:
 ## Git
 
 - The `defaultBranch` and `baseBranch` of `.claude/brigade.json` are protected. Writing on them needs the user's confirmation.
-- Once a step is verified, propose its commit in one sentence. Call the aboyeur only on the user's go. The user can ask for a commit at any moment.
+- Outside a plan in progress, propose each commit in one sentence once its work is verified, and call the aboyeur only on the user's go. The user can ask for a commit at any moment.
 - Pushing needs the user's go. At the end of a session or on a pause, if commits are not pushed, propose the push in one sentence.
 
 ## Replies
