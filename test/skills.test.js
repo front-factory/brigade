@@ -55,6 +55,20 @@ const CONTENT = {
         'fresh',
         'model: "opus"',
         '## Rulings'
+    ],
+    'test-driven-development': [
+        'No production code without a failing test first'
+    ],
+    'verification-before-completion': [
+        'fresh evidence'
+    ],
+    'using-worktrees': [
+        'worktree add',
+        'baseline'
+    ],
+    'finishing-branch': [
+        'pull request',
+        'worktree remove'
     ]
 };
 

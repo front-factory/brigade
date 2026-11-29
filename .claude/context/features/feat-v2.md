@@ -40,7 +40,7 @@ Out of scope: harnesses other than Claude Code, stacks, editing the kit inside e
 - [x] 4. Agents: commis (TDD, `verified:` line), chef-de-partie (new reviewer), aboyeur (git, worktrees), renamed from the 1.x implementer and git-operator. Check: agent text tests in `npm test`.
 - [x] 5. Bootstrap: the `using-brigade` skill, adapted from `rules/brigade.md`, injected by `session-start.mjs` with the options and the context. Test the injected text first. Check: `npm test`.
 - [x] 6a. Workflow skills: brainstorming, writing-plans, executing-plans. Files: skills/<name>/SKILL.md, test/skills.test.js. Check: npm test.
-- [ ] 6b. Workflow skills: test-driven-development, verification-before-completion, using-worktrees, finishing-branch. Files: skills/<name>/SKILL.md. Check: npm test.
+- [x] 6b. Workflow skills: test-driven-development, verification-before-completion, using-worktrees, finishing-branch. Files: skills/<name>/SKILL.md. Check: npm test.
 - [ ] 7. Kept skills: debug and audit, adapted to the new paths and the chef-de-partie. Check: `npm test`.
 - [ ] 8. Commands: `/brigade-init`, `/brigade-settings`, `/brigade-migrate`. Check: manual run in a scratch project.
 - [ ] 9. Dogfood: remove the 1.x kit from this repo's `.claude/`, enable the local plugin, adapt `test/rules.test.js` and `test/settings.test.js`. Check: `npm test` and a session in this repo shows the injected context.
