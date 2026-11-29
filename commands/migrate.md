@@ -1,0 +1,24 @@
+---
+description: "Migrate a Brigade 1.x install (the npm kit copied into .claude/) to the 2.0 plugin."
+---
+
+# /brigade:migrate
+
+1. **Check**: read `.claude/brigade.json`. If it has neither `answers` nor `files`, this is not a 1.x install: say so and stop (`/brigade:init` sets up 2.0).
+2. **Inventory**, without changing anything: brief `brigade:commis` (`effort: low`) to classify each path in `files` as `missing`, `untouched` (its sha256 equals the manifest value, computed with `node -e` and `crypto`) or `edited`. It also lists the `*.proposed` files under `.claude/`. It reports a table.
+3. **Plan**: show the user what will happen.
+   - Removed:
+     - the untouched kit files and their `.proposed` files;
+     - `.claude/rules/brigade-options.md`;
+     - the 1.x entries of `.claude/settings.json`: the `hooks` and the `statusLine` whose command runs a script under `.claude/hooks/`, and `defaultMode: plan`.
+   - Kept and reported (the user decides): the edited kit files.
+   - Never touched: `decisions.md`, `architecture.md`, the audits, `CLAUDE.local.md`, `.claude/settings.local.json`.
+   - Converted:
+     - `answers` become the flat 2.0 `.claude/brigade.json`, keeping `defaultBranch`, `baseBranch`, `packageManager`, `codeLanguage` and `docsLanguage`;
+     - `commitConvention: "conventional"` becomes the `commitFormat` text of `/brigade:init`;
+     - `testCommand`, `lintCommand` and `buildCommand` are detected as `/brigade:init` does;
+     - `replyLanguage` is not kept: tell the user to set `language` with `/brigade:settings`.
+   - Added: the plugin entries of `/brigade:init` in `.claude/settings.json`.
+   - 1.x feature files (`.claude/context/features/<name>.md`) stay as they are. The 2.0 layout is a folder with `spec.md` and `plan.md`: finish a feature in progress as it is, or move it by hand.
+   Ask one question: migrate? Then stop.
+4. **Apply**: on the go, brief `brigade:commis` to apply the plan. List what was done and what is left for the user. Propose the commit in one sentence (`brigade:aboyeur`, on the go), and tell the user to restart the session.

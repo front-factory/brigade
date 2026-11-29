@@ -43,7 +43,7 @@ Out of scope: harnesses other than Claude Code, stacks, editing the kit inside e
 - [x] 6b. Workflow skills: test-driven-development, verification-before-completion, using-worktrees, finishing-branch. Files: skills/<name>/SKILL.md. Check: npm test.
 - [x] 7. Kept skills: debug and audit, adapted to the new paths and the chef-de-partie. Check: `npm test`.
 - [x] 8a. Drop the status line, rename the commands to /brigade:init, /brigade:settings and /brigade:migrate in the hook, personal effort rule in using-brigade. Check: npm test.
-- [ ] 8b. Commands: commands/init.md, settings.md, migrate.md and test/commands.test.js. Check: npm test, then a manual run in a scratch project.
+- [x] 8b. Commands: commands/init.md, settings.md, migrate.md and test/commands.test.js. Check: npm test, then a manual run in a scratch project.
 - [ ] 9. Dogfood: remove the 1.x kit from this repo's `.claude/`, enable the local plugin, adapt `test/rules.test.js` and `test/settings.test.js`. Check: `npm test` and a session in this repo shows the injected context.
 - [ ] 10. Release and docs: `release.config.js` (no npm publish, plugin.json version sync), `package.json` (`private`, no `bin`), README, `architecture.md`, `decisions.md` (archive the obsolete decisions, add the new ones), close or archive the open audits. The last commit carries `BREAKING CHANGE`. Check: `npm test` and the end-to-end check below.
 
