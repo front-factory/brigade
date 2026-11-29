@@ -30,9 +30,6 @@
         "husky": "^9.1.7",
         "semantic-release": "^25.0.9"
     },
-    "dependencies": {
-        "@clack/prompts": "^1.8.1"
-    },
     "keywords": [
         "claude-code",
         "claude",
