@@ -81,6 +81,7 @@ contains('init.md', [
     'extraKnownMarketplaces',
     'git init',
     'never create',
+    'Brigade already works without it',
     'subject and body lines 72 characters max'
 ]);
 
@@ -94,6 +95,7 @@ contains('settings.md', [
 
 contains('migrate.md', [
     'sha256',
+    'scope',
     '.proposed',
     '/brigade:init',
     'restart the session before the commit',

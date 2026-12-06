@@ -18,7 +18,10 @@ description: "Migrate a Brigade 1.x install (the npm kit copied into .claude/) t
      - `commitConvention: "conventional"` becomes the `commitFormat` text of `/brigade:init`;
      - `testCommand`, `lintCommand` and `buildCommand` are detected as `/brigade:init` does;
      - `replyLanguage` is not kept: tell the user to set `language` with `/brigade:settings`.
-   - Added: the plugin entries of `/brigade:init` in `.claude/settings.json`.
+   - Scope, which the user picks in the migrate question:
+     - project (recommended): the plugin entries of `/brigade:init` go into `.claude/settings.json`, so the whole team is prompted to install the plugin, as the 1.x kit was shared;
+     - only me: no plugin entries in the project; the user keeps the plugin at user scope, and teammates have no Brigade until they install it.
+     The converted `.claude/brigade.json` is committed in both cases.
    - 1.x feature files (`.claude/context/features/<name>.md`) stay as they are. The 2.0 layout is a folder with `spec.md` and `plan.md`: finish a feature in progress as it is, or move it by hand.
-   Ask one question: migrate? Then stop.
-4. **Apply**: on the go, brief `brigade:commis` to apply the plan. List what was done and what is left for the user. Then stop git here: this session has no git guard. The 1.x hooks stay registered until a restart, but their scripts are gone, so they let every command through, and the plugin's guards load only at the next start. Never run a git write command yourself, even if the user asks for the commit now: explain why and ask them to restart the session before the commit. After the restart, the user asks for the commit, and `brigade:aboyeur` makes it on the go.
+   Ask one question with the choices: migrate with project scope (recommended), migrate for me only, or cancel. Then stop.
+4. **Apply**: on the go, brief `brigade:commis` to apply the plan with the chosen scope. List what was done and what is left for the user. Then stop git here: this session has no git guard. The 1.x hooks stay registered until a restart, but their scripts are gone, so they let every command through, and the plugin's guards load only at the next start. Never run a git write command yourself, even if the user asks for the commit now: explain why and ask them to restart the session before the commit. After the restart, the user asks for the commit, and `brigade:aboyeur` makes it on the go.

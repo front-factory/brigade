@@ -1,8 +1,10 @@
 ---
-description: "Set up Brigade in this project: detect the options, ask what is missing, then write .claude/brigade.json, .claude/settings.json and the team decisions file."
+description: "Optional: pin the project options in .claude/brigade.json and enable Brigade for the whole team in .claude/settings.json."
 ---
 
 # /brigade:init
+
+Brigade already works without it: it detects the options at each session start. Run it to share fixed options with the team and to have teammates prompted to install the plugin.
 
 You are the sous-chef: you detect and ask, and `brigade:commis` writes the files.
 
@@ -10,6 +12,7 @@ You are the sous-chef: you detect and ask, and `brigade:commis` writes the files
    - `.claude/brigade.json` with `answers` or `files` is a 1.x install: stop and propose `/brigade:migrate`.
    - A 2.0 file means a re-run: show its values and ask what to change.
 2. **Detect** (read-only, yourself):
+   - Start from the "Project options (detected; ...)" in your context; check only what is missing or doubtful.
    - Git: `git rev-parse --is-inside-work-tree`. If this is not a git repository, say so and stop: Brigade will never create a repository, the user runs `git init`.
    - `defaultBranch`: `git symbolic-ref --short refs/remotes/origin/HEAD` without `origin/`; otherwise `main` or `master`, whichever exists.
    - `baseBranch`: `develop` if it exists locally or on `origin`; otherwise `defaultBranch`.
