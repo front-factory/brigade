@@ -1,10 +1,10 @@
 #!/usr/bin/env node
 // Git guard (PreToolUse on Bash): only `brigade:aboyeur` writes to git.
-// Reads the hook payload on stdin; `agent_type` is set for subagents and absent for the main session.
-import { execFileSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+// Reads the hook payload on stdin; `agent_type` names the role of a subagent and is also set when the session itself
+// starts with `claude --agent` (see audit Q1).
 import { pathToFileURL } from 'node:url';
-import { projectOptions } from './options.mjs';
+import { git, projectOptions } from './options.mjs';
+import { readPayload, writeDecision } from './payload.mjs';
 
 const words = (list) => new Set(list.split(' '));
 
@@ -512,19 +512,11 @@ export function decide({ command, agent, branch: initial, protectedBranches, ali
 
 function currentBranch(cwd) {
     try {
-        return execFileSync('git', [
+        return git(cwd, [
             'symbolic-ref',
             '--short',
             'HEAD'
-        ], {
-            cwd,
-            encoding: 'utf8',
-            stdio: [
-                'ignore',
-                'pipe',
-                'ignore'
-            ]
-        }).trim();
+        ]);
     } catch {
         return '';
     }
@@ -537,19 +529,11 @@ function aliasValue(cwd, name) {
     }
 
     try {
-        return execFileSync('git', [
+        return git(cwd, [
             'config',
             '--get',
             `alias.${name}`
-        ], {
-            cwd,
-            encoding: 'utf8',
-            stdio: [
-                'ignore',
-                'pipe',
-                'ignore'
-            ]
-        }).trim();
+        ]);
     } catch {
         return null;
     }
@@ -559,26 +543,22 @@ function aliasValue(cwd, name) {
 // detected ones). `null` when they are unknown (1.x manifest, nothing found): the guard asks.
 // BRIGADE_UNPROTECT_REFERENCE_BRANCH=1 (personal, in .claude/settings.local.json) lifts the reference branch only.
 export function protectedBranches(root, env = process.env) {
-    try {
-        const { source, values } = projectOptions(root);
+    const { source, values } = projectOptions(root);
 
-        if (source === 'legacy') {
-            return null;
-        }
-
-        const lifted = env.BRIGADE_UNPROTECT_REFERENCE_BRANCH === '1';
-
-        const names = [
-            ...new Set([
-                values.defaultBranch,
-                lifted ? null : values.baseBranch
-            ].filter(Boolean))
-        ];
-
-        return names.length > 0 ? names : null;
-    } catch {
+    if (source === 'legacy') {
         return null;
     }
+
+    const lifted = env.BRIGADE_UNPROTECT_REFERENCE_BRANCH === '1';
+
+    const names = [
+        ...new Set([
+            values.defaultBranch,
+            lifted ? null : values.baseBranch
+        ].filter(Boolean))
+    ];
+
+    return names.length > 0 ? names : null;
 }
 
 // BRIGADE_GIT_GUARD=off (personal, in .claude/settings.local.json) turns the guard off: only the permissions of Claude Code apply.
@@ -588,15 +568,8 @@ export function guardOff(env = process.env) {
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href && !guardOff()) {
-    let parsed;
-
-    try {
-        parsed = JSON.parse(readFileSync(0, 'utf8'));
-    } catch {
-        parsed = null;
-    }
-
-    const valid = parsed !== null && typeof parsed === 'object' && !Array.isArray(parsed);
+    const parsed = readPayload();
+    const valid = parsed !== null;
     const input = valid ? parsed : {};
     const root = process.env.CLAUDE_PROJECT_DIR || input.cwd || process.cwd();
 
@@ -616,12 +589,6 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href &
         };
 
     if (decision) {
-        process.stdout.write(JSON.stringify({
-            hookSpecificOutput: {
-                hookEventName: 'PreToolUse',
-                permissionDecision: decision.permissionDecision,
-                permissionDecisionReason: decision.reason
-            }
-        }));
+        writeDecision(decision);
     }
 }

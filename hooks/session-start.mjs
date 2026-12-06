@@ -1,14 +1,16 @@
 #!/usr/bin/env node
 // SessionStart hook: injects the Brigade bootstrap skill and the working context of the project.
-// Prints the standard `hookSpecificOutput.additionalContext` JSON: the `using-brigade` skill, the options of
-// the project (`.claude/brigade.json` over the detected ones), the current branch, the feature folder of the branch (with its goal and next step), the number
-// of open audits and the team decisions. `systemMessage` (shown to the user) is the banner with the plugin version.
+// Prints the standard `hookSpecificOutput.additionalContext` JSON: the `using-brigade` skill, the options of the
+// project (`.claude/brigade.json` over the detected ones), the current branch, the feature folder of the branch (with
+// its goal and next step), the number of open audits and the team decisions. `systemMessage` (shown to the user) is
+// the banner with the plugin version.
 // It never fails the session: it exits 0 and each part is dropped on its own on error.
-import { execFileSync } from 'node:child_process';
-import { readdirSync, readFileSync } from 'node:fs';
+import {
+    existsSync, readdirSync, readFileSync
+} from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { projectOptions } from './options.mjs';
+import { git, projectOptions } from './options.mjs';
 
 const HERE = fileURLToPath(new URL('..', import.meta.url));
 
@@ -45,19 +47,10 @@ function decisions(root) {
 
 function branch(root) {
     try {
-        return execFileSync('git', [
+        return git(root, [
             'branch',
             '--show-current'
-        ], {
-            cwd: root,
-            encoding: 'utf8',
-            timeout: 2000,
-            stdio: [
-                'ignore',
-                'pipe',
-                'ignore'
-            ]
-        }).trim();
+        ]);
     } catch {
         return '';
     }
@@ -69,7 +62,9 @@ function featureLine(root, name) {
         const base = join(root, '.claude', 'context', 'features', dir);
         let text = `Feature: .claude/context/features/${dir}/.`;
 
-        readdirSync(base);
+        if (!existsSync(base)) {
+            return null;
+        }
 
         try {
             const lines = readFileSync(join(base, 'spec.md'), 'utf8').split(/\r?\n/);

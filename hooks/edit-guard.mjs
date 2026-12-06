@@ -1,12 +1,12 @@
 #!/usr/bin/env node
 // Edit guard (PreToolUse on Edit, Write, MultiEdit and NotebookEdit): the main session (the sous-chef) never writes code.
 // Reads the hook payload on stdin; `agent_id` is set only inside a subagent (`agent_type` is also set with `--agent`).
-import { readFileSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
 import {
     join, resolve, sep
 } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { readPayload, writeDecision } from './payload.mjs';
 
 const REASON = 'The sous-chef never writes code: brief brigade:commis instead.';
 const fold = (path) => (process.platform === 'win32' ? path.toLowerCase() : path);
@@ -44,16 +44,7 @@ export function guardOff(env = process.env) {
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href && !guardOff()) {
-    let input;
-
-    try {
-        input = JSON.parse(readFileSync(0, 'utf8'));
-    } catch {
-        input = null;
-    }
-
-    const valid = input !== null && typeof input === 'object' && !Array.isArray(input);
-    const payload = valid ? input : {};
+    const payload = readPayload() ?? {};
 
     const decision = decideEdit({
         agentId: payload.agent_id,
@@ -64,12 +55,6 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href &
     });
 
     if (decision) {
-        process.stdout.write(JSON.stringify({
-            hookSpecificOutput: {
-                hookEventName: 'PreToolUse',
-                permissionDecision: decision.permissionDecision,
-                permissionDecisionReason: decision.reason
-            }
-        }));
+        writeDecision(decision);
     }
 }

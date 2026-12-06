@@ -33,7 +33,7 @@ const COMMITLINT = [
     join('.husky', 'commit-msg')
 ];
 
-function git(root, args) {
+export function git(root, args) {
     return execFileSync('git', args, {
         cwd: root,
         encoding: 'utf8',
@@ -162,12 +162,8 @@ function commitFormat(root) {
         '--is-inside-work-tree'
     ]);
 
-    try {
-        if (COMMITLINT.some(name => existsSync(join(root, name)))) {
-            return CONVENTIONAL;
-        }
-    } catch {
-        // Fall through to the history.
+    if (COMMITLINT.some(name => existsSync(join(root, name)))) {
+        return CONVENTIONAL;
     }
 
     try {
@@ -188,8 +184,10 @@ function commitFormat(root) {
     return FALLBACK;
 }
 
-function detect(root) {
+// Detects the keys not in `known`: a known key costs no detection, except what another key needs.
+function detect(root, known) {
     const found = {};
+    const need = key => !(key in known);
 
     const attempt = (key, fn) => {
         try {
@@ -202,19 +200,38 @@ function detect(root) {
     let pkg = null;
     let manager;
 
-    attempt('defaultBranch', () => defaultBranch(root));
-    attempt('baseBranch', () => baseBranch(root, found.defaultBranch));
-    attempt('packageManager', () => {
-        pkg = manifest(root);
-        manager = packageManager(root, pkg);
+    if (need('defaultBranch') || need('baseBranch')) {
+        attempt('defaultBranch', () => defaultBranch(root));
+    }
 
-        return manager;
-    });
+    if (need('baseBranch')) {
+        attempt('baseBranch', () => baseBranch(root, found.defaultBranch));
+    }
 
-    attempt('testCommand', () => script(pkg, manager, 'test'));
-    attempt('buildCommand', () => script(pkg, manager, 'build'));
-    attempt('lintCommand', () => script(pkg, manager, 'lint'));
-    attempt('commitFormat', () => commitFormat(root));
+    if (need('packageManager') || need('testCommand') || need('buildCommand') || need('lintCommand')) {
+        attempt('packageManager', () => {
+            pkg = manifest(root);
+            manager = packageManager(root, pkg);
+
+            return manager;
+        });
+    }
+
+    if (need('testCommand')) {
+        attempt('testCommand', () => script(pkg, manager, 'test'));
+    }
+
+    if (need('buildCommand')) {
+        attempt('buildCommand', () => script(pkg, manager, 'build'));
+    }
+
+    if (need('lintCommand')) {
+        attempt('lintCommand', () => script(pkg, manager, 'lint'));
+    }
+
+    if (need('commitFormat')) {
+        attempt('commitFormat', () => commitFormat(root));
+    }
 
     return found;
 }
@@ -248,7 +265,7 @@ export function projectOptions(root) {
         }
     }
 
-    const detected = detect(root);
+    const detected = detect(root, known);
     const values = {};
 
     for (const key of OPTIONS) {
