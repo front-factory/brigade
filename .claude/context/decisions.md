@@ -6,14 +6,14 @@
 <!-- Keep this file under ~30 lines: move details and replaced decisions to decisions-archive.md. -->
 
 - Node >= 24 (`engines`): `node:test` replaces a test dependency.
-- Brigade is a Claude Code plugin; this repo is its own marketplace. A project enables it in its committed `.claude/settings.json`, so the whole team shares it.
+- Brigade is a Claude Code plugin; this repo is its own marketplace. It is installed once and active in every project; a team can enable it in its committed `.claude/settings.json` with `/brigade:init`.
 - Brigade never creates a git repository and never touches CLAUDE.md: `/brigade:init` stops without a repo, and plugins cannot ship CLAUDE.md anyway.
 - `decisions.md` and `architecture.md` belong to the project: `/brigade:init` writes `decisions.md` only when it is missing.
 - Roles follow the kitchen brigade: the sous-chef (main session) never writes code, `commis` writes test first, `chef-de-partie` reviews read-only, `aboyeur` alone writes to git.
 - The bootstrap (`using-brigade`) is injected by the SessionStart hook on startup, resume, clear and compact: a plugin cannot ship always-loaded rules.
 - The guards tell a subagent from the main session by `agent_id`; `agent_type` is also set by `--agent`.
 - The guards are safety nets, not security boundaries.
-- Project options live in a flat `.claude/brigade.json`; subagents read it themselves, because they do not get the session context.
+- Options are detected at session start; `.claude/brigade.json` pins them and wins. Briefs carry the options to subagents, which read the file only as a fallback.
 - TDD is mandatory everywhere; without a test runner, the first step of a feature sets one up.
 - Every feature runs in its own worktree; its spec.md and plan.md are committed with the branch and removed when it ends.
 - The go on a plan covers the commit of each reviewed step on the feature branch, never a push.

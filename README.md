@@ -21,9 +21,9 @@ Why work this way:
    /plugin install brigade@brigade
    ```
 
-2. In your project, run `/brigade:init`, then restart the session.
+Brigade is now active in every git project. At each session start it detects the project options (branches, package manager, commands, commit format, languages).
 
-For a team, commit `.claude/settings.json`: teammates are prompted to install the plugin when they trust the folder.
+Optional: run `/brigade:init` to pin the options in `.claude/brigade.json` and enable the plugin for the team in `.claude/settings.json`. Commit both files, then restart the session. Teammates are prompted to install the plugin when they trust the folder.
 
 ## Update and remove
 
@@ -58,7 +58,7 @@ Skills:
 
 Commands:
 
-- `/brigade:init`: sets up a project.
+- `/brigade:init`: optional. Pins the options and enables the plugin for the team.
 - `/brigade:settings`: your personal settings.
 - `/brigade:migrate`: migrates a 1.x install.
 
@@ -105,12 +105,12 @@ The guards are safety nets, not security boundaries. The git guard parses the te
 
 ## Migrating from 1.x
 
-Run `/brigade:migrate`. It shows a plan and waits for your go.
+Run `/brigade:migrate`. It asks a scope (project, recommended, or only me), shows a plan and waits for your go.
 
 - Removed: the untouched kit files, their `.proposed` files, `.claude/rules/brigade-options.md`, and the 1.x hooks, status line and `defaultMode: plan` in `.claude/settings.json`.
 - Kept and reported: the kit files you edited.
 - Never touched: `decisions.md`, `architecture.md`, the audits, `CLAUDE.local.md` and `.claude/settings.local.json`.
-- Converted: your answers become the flat `.claude/brigade.json`, and the plugin entries are added to `.claude/settings.json`.
+- Converted: your answers become the flat `.claude/brigade.json`, and, with the project scope only, the plugin entries are added to `.claude/settings.json`.
 - 1.x feature files stay as they are.
 
 Restart the session before the migration is committed: until then, the session has no git guard, because the 1.x hook scripts are gone and the plugin's hooks are not loaded yet.
@@ -119,7 +119,6 @@ The npm package `@frontfactory/brigade` is deprecated.
 
 ## Troubleshooting
 
-- Banner `(not set up: run /brigade:init)`: run `/brigade:init`, then restart.
 - Banner `(1.x install: run /brigade:migrate)`: run `/brigade:migrate`.
 - "node was not found", or guards that do nothing: add `node` to the PATH of non-interactive shells and restart.
 - Teammates not prompted for the plugin: the marketplace entries only apply in a trusted folder.
