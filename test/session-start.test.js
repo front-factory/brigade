@@ -204,7 +204,7 @@ test('a 1.x manifest asks for the migration and prints none of its content', () 
     const context = contextOf(output);
 
     assert.ok(context.includes('A Brigade 1.x install is in this project: propose /brigade:migrate before any other work.'));
-    assert.ok(!context.includes('Project options'));
+    assert.ok(!context.split('\n').some((line) => line.startsWith('Project options')));
     assert.ok(!context.includes('sha256-abc123'));
     assert.equal(output.systemMessage, `Brigade v${VERSION} (1.x install: run /brigade:migrate)`);
 });

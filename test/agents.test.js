@@ -54,6 +54,12 @@ test('the commis works test first and reports the red line', () => {
     assert.ok(commis.body.includes('red:'));
 });
 
+test('the commis and the aboyeur take the options from the brief', () => {
+    assert.ok(commis.body.includes('from the brief'));
+    assert.ok(aboyeur.body.includes('from the brief'));
+    assert.ok(aboyeur.body.includes('recent commits'));
+});
+
 test('the chef de partie ends with approved or changes', () => {
     assert.ok(chef.body.includes('approved.'));
     assert.ok(chef.body.includes('changes.'));
