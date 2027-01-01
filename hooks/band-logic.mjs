@@ -65,3 +65,100 @@ export function pickFeature(features, sessionBranch) {
         others: features.length - 1
     };
 }
+
+const STAGES = [
+    'Spec',
+    'Plan',
+    'Build',
+    'Review'
+];
+
+const plain = (text) => ({
+    text,
+    current: false
+});
+
+const more = (count) => (count > 0 ? ` +${count}` : '');
+
+function stageLine(branch, others, { current, ticked, total }) {
+    const at = STAGES.indexOf(current);
+
+    return [
+        plain(`Brigade  ${branch}${more(others)}   `),
+        ...STAGES.flatMap((name, index) => {
+            const count = name === 'Build' && index === at ? ` ${ticked}/${total}` : '';
+            const done = index < at ? ' ✓' : '';
+
+            const part = {
+                text: `${name}${count}${done}`,
+                current: index === at
+            };
+
+            return index === 0
+                ? [
+                    part
+                ]
+                : [
+                    plain('  '),
+                    part
+                ];
+        })
+    ];
+}
+
+const codePoints = (text) => [
+    ...text
+];
+
+// Widths are in code points; a cut line gives up its last one to the ellipsis.
+function truncate(line, width) {
+    if (line.reduce((length, part) => length + codePoints(part.text).length, 0) <= width) {
+        return line;
+    }
+
+    const kept = [];
+    let room = width - 1;
+
+    for (const { text, current } of line) {
+        const visible = codePoints(text).slice(0, room);
+
+        if (visible.length === 0) {
+            break;
+        }
+
+        room -= visible.length;
+        kept.push({
+            text: visible.join(''),
+            current
+        });
+    }
+
+    return [
+        ...kept,
+        plain('…')
+    ];
+}
+
+// The stage line, then one for the latest brigade subagent while any runs.
+export function bandLines({ branch, others, stage, agents }, width) {
+    if (width < 1) {
+        return [];
+    }
+
+    const lines = [
+        stageLine(branch, others, stage)
+    ];
+    const brigade = agents.filter((agent) => agent.type.startsWith('brigade:'));
+
+    if (brigade.length > 0) {
+        const { type, description } = brigade.at(-1);
+        const role = type.slice('brigade:'.length);
+        const task = description.replace(/\s+/g, ' ').trim();
+
+        lines.push([
+            plain(`${role} · ${task}${more(brigade.length - 1)}`)
+        ]);
+    }
+
+    return lines.map((line) => truncate(line, width));
+}

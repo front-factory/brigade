@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import {
+    bandLines,
     folderName,
     pickFeature,
     stage,
@@ -240,4 +241,223 @@ test('pickFeature otherwise takes the latest change, leaving the input alone', (
     });
 
     assert.deepEqual(features, before);
+});
+
+const SERIALIZER = {
+    type: 'brigade:commis',
+    description: 'Add the CSV serializer'
+};
+
+const input = (overrides) => ({
+    branch: 'feat/export-csv',
+    others: 0,
+    stage: {
+        current: 'Build',
+        ticked: 3,
+        total: 7
+    },
+    agents: [],
+    ...overrides
+});
+
+const joined = (lines) => lines.map((line) => line.map((part) => part.text).join(''));
+
+const currents = (lines) => lines.flat().filter((part) => part.current).map((part) => part.text);
+
+test('bandLines draws line 1 for each stage, marking only the current one', () => {
+    const cases = [
+        [
+            'Spec',
+            'Spec',
+            'Spec  Plan  Build  Review'
+        ],
+        [
+            'Plan',
+            'Plan',
+            'Spec ✓  Plan  Build  Review'
+        ],
+        [
+            'Build',
+            'Build 3/7',
+            'Spec ✓  Plan ✓  Build 3/7  Review'
+        ],
+        [
+            'Review',
+            'Review',
+            'Spec ✓  Plan ✓  Build ✓  Review'
+        ]
+    ];
+
+    for (const [
+        current,
+        marked,
+        stages
+    ] of cases) {
+        const lines = bandLines(input({
+            stage: {
+                current,
+                ticked: 3,
+                total: 7
+            }
+        }), 80);
+
+        assert.deepEqual(joined(lines), [
+            `Brigade  feat/export-csv   ${stages}`
+        ]);
+
+        assert.deepEqual(currents(lines), [
+            marked
+        ]);
+    }
+});
+
+test('bandLines counts the other features after the branch', () => {
+    assert.deepEqual(joined(bandLines(input({
+        others: 2
+    }), 80)), [
+        'Brigade  feat/export-csv +2   Spec ✓  Plan ✓  Build 3/7  Review'
+    ]);
+});
+
+test('bandLines shows the role and task of a brigade subagent on line 2', () => {
+    assert.deepEqual(joined(bandLines(input({
+        agents: [
+            SERIALIZER
+        ]
+    }), 80)), [
+        'Brigade  feat/export-csv   Spec ✓  Plan ✓  Build 3/7  Review',
+        'commis · Add the CSV serializer'
+    ]);
+});
+
+test('bandLines takes the latest brigade subagent and counts the other brigade ones', () => {
+    const data = input({
+        agents: [
+            {
+                type: 'brigade:commis',
+                description: 'First task'
+            },
+            {
+                type: 'brigade:plongeur',
+                description: 'Run the tests'
+            },
+            {
+                type: 'Explore',
+                description: 'Look around'
+            }
+        ]
+    });
+    const before = structuredClone(data);
+
+    assert.equal(joined(bandLines(data, 80))[1], 'plongeur · Run the tests +1');
+    assert.deepEqual(data, before);
+});
+
+test('bandLines keeps one line with no brigade subagent', () => {
+    assert.deepEqual(joined(bandLines(input({
+        agents: [
+            {
+                type: 'Explore',
+                description: 'Look around'
+            }
+        ]
+    }), 80)), [
+        'Brigade  feat/export-csv   Spec ✓  Plan ✓  Build 3/7  Review'
+    ]);
+});
+
+test('bandLines gives one line for a description with line breaks', () => {
+    assert.equal(joined(bandLines(input({
+        agents: [
+            {
+                type: 'brigade:commis',
+                description: 'Add the\r\nCSV\nserializer\n'
+            }
+        ]
+    }), 80))[1], 'commis · Add the CSV serializer');
+});
+
+test('bandLines truncates every line to the width', () => {
+    const cases = [
+        [
+            30,
+            [
+                'Brigade  feat/export-csv   Sp…',
+                'commis · Add the CSV serializ…'
+            ]
+        ],
+        [
+            10,
+            [
+                'Brigade  …',
+                'commis · …'
+            ]
+        ],
+        [
+            1,
+            [
+                '…',
+                '…'
+            ]
+        ],
+        [
+            0,
+            []
+        ]
+    ];
+
+    for (const [
+        width,
+        expected
+    ] of cases) {
+        assert.deepEqual(joined(bandLines(input({
+            agents: [
+                SERIALIZER
+            ]
+        }), width)), expected);
+    }
+});
+
+test('bandLines keeps a line that fits the width exactly', () => {
+    assert.equal(joined(bandLines(input({
+        agents: [
+            SERIALIZER
+        ]
+    }), 31))[1], 'commis · Add the CSV serializer');
+});
+
+test('bandLines counts code points, not UTF-16 units', () => {
+    const data = input({
+        agents: [
+            {
+                type: 'brigade:commis',
+                description: '🍳🍳🍳🍳'
+            }
+        ]
+    });
+
+    assert.equal(joined(bandLines(data, 13))[1], 'commis · 🍳🍳🍳🍳');
+    assert.equal(joined(bandLines(data, 11))[1], 'commis · 🍳…');
+});
+
+test('bandLines keeps the mark on the visible part of the current stage', () => {
+    const lines = bandLines(input(), 49);
+
+    assert.deepEqual(joined(lines), [
+        'Brigade  feat/export-csv   Spec ✓  Plan ✓  Build…'
+    ]);
+
+    assert.deepEqual(currents(lines), [
+        'Build'
+    ]);
+});
+
+test('bandLines marks nothing when the cut falls just before the current stage', () => {
+    const lines = bandLines(input(), 44);
+
+    assert.deepEqual(joined(lines), [
+        'Brigade  feat/export-csv   Spec ✓  Plan ✓  …'
+    ]);
+
+    assert.deepEqual(currents(lines), []);
 });

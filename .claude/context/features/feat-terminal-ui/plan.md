@@ -48,7 +48,7 @@ Goal: show the progress of the current feature in a band above the prompt, and r
       check: `npm test` and `npm run lint` pass.
       model: sonnet
 
-- [ ] 5. Pure logic: the lines of text
+- [x] 5. Pure logic: the lines of text
       files: `hooks/band-logic.mjs`, `test/band-logic.test.js`
       test: `bandLines({ branch, others, stage, agents }, width)` returns an array of lines, each an array of `{ text, current }`. Joined, line 1 of the example is `Brigade  feat/export-csv   Spec ✓  Plan ✓  Build 3/7  Review`. One case per stage: earlier stages end with ` ✓`, exactly one segment has `current: true` (the stage), `Build` shows its count only when current. `others: 2` adds ` +2` after the branch. `agents` is `{ type, description }` in start order: only `brigade:*` ones give line 2, `commis · Add the CSV serializer`, for the latest, with ` +N` for the other brigade ones; none, one line only. Truncation: for widths 30, 10, 1 and 0 no line is longer than the width (counted in code points), and a cut line ends with `…`; a description with a line break gives one line.
       change: export `bandLines`. Role is the type without `brigade:`.
