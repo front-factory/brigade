@@ -14,7 +14,7 @@ Goal: show the progress of the current feature in a band above the prompt, and r
 
 ## Steps
 
-- [ ] 1. Declare a minimal hooks module
+- [x] 1. Declare a minimal hooks module
       files: `hooks/band.mjs` (new), `hooks/hooks.json`, `test/hooks.test.js`
       test: in `test/hooks.test.js`, read `modules` with `hooks`. It is a non-empty array and each entry, resolved from `hooks/`, exists. The three command hooks are still registered: `session-start.mjs` under SessionStart, `git-guard.mjs` under the `Bash` matcher, `edit-guard.mjs` under `Edit|Write|MultiEdit|NotebookEdit`. It fails first because `modules` is undefined.
       change: `hooks.json` gets `"modules": ["./band.mjs"]` next to `hooks`, which stays byte for byte. `band.mjs` exports `register(on)`, which calls `on('ui.render', { component: 'AbovePrompt' }, ($, e, next) => next(e))`. Header comment: what the module is. The module runs with no Node and no DOM, and `import()` is refused.
