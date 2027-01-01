@@ -68,7 +68,12 @@ export default {
                 changelogTitle: '# Changelog\n\nAll notable changes to this project will be documented in this file. See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.'
             }
         ],
-        '@semantic-release/npm',
+        [
+            '@semantic-release/npm',
+            {
+                npmPublish: false
+            }
+        ],
         '@semantic-release/github',
         [
             '@semantic-release/git',
@@ -77,7 +82,7 @@ export default {
                     'CHANGELOG.md',
                     'package.json',
                     'package-lock.json',
-                    '.claude/brigade.json'
+                    '.claude-plugin/plugin.json'
                 ],
                 message: 'chore(release): publish version ${nextRelease.version}'
             }
