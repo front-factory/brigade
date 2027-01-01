@@ -1,15 +1,16 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
+import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { test } from 'node:test';
-import { decide, guardOff } from '../templates/web/.claude/hooks/git-guard.mjs';
+import { decide, guardOff } from '../hooks/git-guard.mjs';
 
 const protectedBranches = [
     'main',
     'develop'
 ];
 
-const run = (command, { agent = 'git-operator', branch = 'feat/x' } = {}) =>
+const run = (command, { agent = 'brigade:aboyeur', branch = 'feat/x' } = {}) =>
     decide({
         command,
         agent,
@@ -23,7 +24,7 @@ test('reads are never touched', () => {
     }), null);
 
     assert.equal(run('git log --oneline -5', {
-        agent: 'implementer'
+        agent: 'brigade:commis'
     }), null);
 
     assert.equal(run('git branch --show-current', {
@@ -168,7 +169,6 @@ test('tag, branch and reflog writes are still denied for the main session', () =
 test('git-operator: unknown write subcommands are asked, ref and history deletions denied', () => {
     for (const command of [
         'git update-ref refs/heads/x HEAD',
-        'git worktree remove ../w',
         'git ci -m x',
         'git frobnicate'
     ]) {
@@ -265,7 +265,7 @@ test('git writes are denied for everyone but git-operator', () => {
     }), 'deny');
 
     assert.equal(run('git add -A', {
-        agent: 'implementer'
+        agent: 'brigade:commis'
     }), 'deny');
 
     assert.equal(run('git -C . checkout -b feat/y', {
@@ -386,7 +386,7 @@ test('commands that destroy uncommitted work ask for git-operator', () => {
 test('git-operator is asked when the protected branches are unknown', () => {
     const unknown = (command, branch = 'feat/x') => decide({
         command,
-        agent: 'git-operator',
+        agent: 'brigade:aboyeur',
         branch,
         protectedBranches: null
     }).permissionDecision;
@@ -397,7 +397,7 @@ test('git-operator is asked when the protected branches are unknown', () => {
 });
 
 test('an unreadable hook payload asks and exits cleanly', () => {
-    const hook = fileURLToPath(new URL('../templates/web/.claude/hooks/git-guard.mjs', import.meta.url));
+    const hook = fileURLToPath(new URL('../hooks/git-guard.mjs', import.meta.url));
 
     for (const input of [
         '{bad',
@@ -573,21 +573,19 @@ test('BRIGADE_UNPROTECT_REFERENCE_BRANCH=1 lifts the reference branch only', asy
     const { mkdtempSync, mkdirSync, writeFileSync, rmSync } = await import('node:fs');
     const { tmpdir } = await import('node:os');
     const { join } = await import('node:path');
-    const { protectedBranches: read } = await import('../templates/web/.claude/hooks/git-guard.mjs');
+    const { protectedBranches: read } = await import('../hooks/git-guard.mjs');
     const root = mkdtempSync(join(tmpdir(), 'brigade-guard-'));
 
     try {
         mkdirSync(join(root, '.claude'));
         writeFileSync(join(root, '.claude', 'brigade.json'), JSON.stringify({
-            answers: {
-                defaultBranch: 'main',
-                baseBranch: 'develop'
-            }
+            defaultBranch: 'main',
+            baseBranch: 'develop'
         }));
 
         const on = (command, branch, env) => decide({
             command,
-            agent: 'git-operator',
+            agent: 'brigade:aboyeur',
             branch,
             protectedBranches: read(root, env)
         }).permissionDecision;
@@ -625,8 +623,94 @@ test('BRIGADE_UNPROTECT_REFERENCE_BRANCH=1 lifts the reference branch only', asy
     }
 });
 
+test('protectedBranches detects the branches when there is no brigade.json', async () => {
+    const { execFileSync } = await import('node:child_process');
+    const { mkdtempSync, rmSync } = await import('node:fs');
+    const { tmpdir } = await import('node:os');
+    const { join } = await import('node:path');
+    const { protectedBranches: read } = await import('../hooks/git-guard.mjs');
+    const repo = mkdtempSync(join(tmpdir(), 'brigade-guard-'));
+    const plain = mkdtempSync(join(tmpdir(), 'brigade-guard-'));
+
+    const git = (...args) => execFileSync('git', args, {
+        cwd: repo,
+        stdio: 'ignore'
+    });
+
+    try {
+        git('init', '-q', '-b', 'main');
+        git('-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-q', '--allow-empty', '-m', 'init');
+
+        assert.deepEqual(read(repo, {}), [
+            'main'
+        ]);
+
+        git('branch', 'develop');
+
+        assert.deepEqual(read(repo, {}), [
+            'main',
+            'develop'
+        ]);
+
+        assert.deepEqual(read(repo, {
+            BRIGADE_UNPROTECT_REFERENCE_BRANCH: '1'
+        }), [
+            'main'
+        ]);
+
+        assert.equal(read(plain, {}), null);
+    } finally {
+        rmSync(repo, {
+            recursive: true,
+            force: true
+        });
+
+        rmSync(plain, {
+            recursive: true,
+            force: true
+        });
+    }
+});
+
+test('a command without git prints nothing, in a folder that is not a repo', async () => {
+    const { mkdtempSync, rmSync } = await import('node:fs');
+    const { tmpdir } = await import('node:os');
+    const { join } = await import('node:path');
+    const hook = fileURLToPath(new URL('../hooks/git-guard.mjs', import.meta.url));
+    const plain = mkdtempSync(join(tmpdir(), 'brigade-guard-'));
+
+    try {
+        const result = spawnSync(process.execPath, [
+            hook
+        ], {
+            input: JSON.stringify({
+                agent_type: 'brigade:aboyeur',
+                agent_id: 'test-agent',
+                tool_input: {
+                    command: 'ls'
+                },
+                cwd: plain
+            }),
+            encoding: 'utf8',
+            env: {
+                ...process.env,
+                CLAUDE_PROJECT_DIR: plain,
+                GIT_CEILING_DIRECTORIES: tmpdir()
+            }
+        });
+
+        assert.equal(result.status, 0);
+        assert.equal(result.stdout, '');
+    } finally {
+        rmSync(plain, {
+            recursive: true,
+            force: true
+        });
+    }
+});
+
 test('BRIGADE_GIT_GUARD=off turns the hook off, any other value keeps it', () => {
-    const hook = fileURLToPath(new URL('../templates/web/.claude/hooks/git-guard.mjs', import.meta.url));
+    const hook = fileURLToPath(new URL('../hooks/git-guard.mjs', import.meta.url));
 
     const out = (command, agent, value) => {
         const env = {
@@ -644,6 +728,9 @@ test('BRIGADE_GIT_GUARD=off turns the hook off, any other value keeps it', () =>
         ], {
             input: JSON.stringify({
                 agent_type: agent,
+                ...(agent ? {
+                    agent_id: 'test-agent'
+                } : {}),
                 tool_input: {
                     command
                 },
@@ -659,7 +746,7 @@ test('BRIGADE_GIT_GUARD=off turns the hook off, any other value keeps it', () =>
     };
 
     assert.equal(out('git commit -m x', '', 'off'), '');
-    assert.equal(out('git branch -D x', 'git-operator', 'off'), '');
+    assert.equal(out('git branch -D x', 'brigade:aboyeur', 'off'), '');
 
     for (const value of [
         undefined,
@@ -667,7 +754,7 @@ test('BRIGADE_GIT_GUARD=off turns the hook off, any other value keeps it', () =>
         'on'
     ]) {
         assert.match(out('git commit -m x', '', value), /"deny"/, String(value));
-        assert.match(out('git branch -D x', 'git-operator', value), /"ask"/, String(value));
+        assert.match(out('git branch -D x', 'brigade:aboyeur', value), /"ask"/, String(value));
     }
 
     assert.equal(guardOff({
@@ -812,7 +899,7 @@ test('wrapped discards are asked for git-operator', () => {
 test('the protected-branch rule itself asks for a non-discard write', () => {
     const on = (branch) => decide({
         command: 'git restore --staged a.js && git commit -m x',
-        agent: 'git-operator',
+        agent: 'brigade:aboyeur',
         branch,
         protectedBranches
     });
@@ -825,7 +912,7 @@ test('the protected-branch rule itself asks for a non-discard write', () => {
 test('reasons name the tier', () => {
     const reason = (command) => decide({
         command,
-        agent: 'git-operator',
+        agent: 'brigade:aboyeur',
         branch: 'feat/x',
         protectedBranches
     }).reason;
@@ -855,7 +942,7 @@ test('guardOff is true only for exactly "off"', () => {
 });
 
 test('the spawned hook prints nothing when off, and the usual decisions otherwise', () => {
-    const hook = fileURLToPath(new URL('../templates/web/.claude/hooks/git-guard.mjs', import.meta.url));
+    const hook = fileURLToPath(new URL('../hooks/git-guard.mjs', import.meta.url));
     const cwd = fileURLToPath(new URL('..', import.meta.url));
 
     const out = (command, agent, value) => {
@@ -874,6 +961,9 @@ test('the spawned hook prints nothing when off, and the usual decisions otherwis
         ], {
             input: JSON.stringify({
                 agent_type: agent,
+                ...(agent ? {
+                    agent_id: 'test-agent'
+                } : {}),
                 tool_input: {
                     command
                 },
@@ -896,12 +986,12 @@ test('the spawned hook prints nothing when off, and the usual decisions otherwis
         },
         {
             command: 'git reset --hard',
-            agent: 'git-operator',
+            agent: 'brigade:aboyeur',
             expected: 'deny'
         },
         {
             command: 'git branch -D x',
-            agent: 'git-operator',
+            agent: 'brigade:aboyeur',
             expected: 'ask'
         }
     ];
@@ -910,6 +1000,33 @@ test('the spawned hook prints nothing when off, and the usual decisions otherwis
         assert.equal(out(command, agent, 'off'), '', command);
         assert.match(out(command, agent), new RegExp(`"${expected}"`), command);
     }
+});
+
+test('agent_type without agent_id (claude --agent) is the main session', () => {
+    const hook = fileURLToPath(new URL('../hooks/git-guard.mjs', import.meta.url));
+
+    const env = {
+        ...process.env
+    };
+
+    delete env.BRIGADE_GIT_GUARD;
+
+    const result = spawnSync(process.execPath, [
+        hook
+    ], {
+        input: JSON.stringify({
+            agent_type: 'brigade:aboyeur',
+            tool_input: {
+                command: 'git commit -m x'
+            },
+            cwd: fileURLToPath(new URL('..', import.meta.url))
+        }),
+        encoding: 'utf8',
+        env
+    });
+
+    assert.equal(result.status, 0);
+    assert.match(result.stdout, /"deny"/);
 });
 
 test('main session: unknown subcommands are not writes, known writes stay denied', () => {
@@ -954,10 +1071,260 @@ test('aliases are resolved once, shell aliases are asked', () => {
     })?.permissionDecision ?? null;
 
     assert.equal(decision('git ci -m x', '', 'feat/x'), 'deny');
-    assert.equal(decision('git ci -m x', 'git-operator', 'feat/x'), 'allow');
-    assert.equal(decision('git ci -m x', 'git-operator', 'develop'), 'ask');
+    assert.equal(decision('git ci -m x', 'brigade:aboyeur', 'feat/x'), 'allow');
+    assert.equal(decision('git ci -m x', 'brigade:aboyeur', 'develop'), 'ask');
     assert.equal(decision('git c -m x', '', 'feat/x'), 'deny');
-    assert.equal(decision('git c -m x', 'git-operator', 'feat/x'), 'ask');
+    assert.equal(decision('git c -m x', 'brigade:aboyeur', 'feat/x'), 'ask');
     assert.equal(decision('git sh', '', 'feat/x'), 'ask');
-    assert.equal(decision('git sh', 'git-operator', 'feat/x'), 'ask');
+    assert.equal(decision('git sh', 'brigade:aboyeur', 'feat/x'), 'ask');
+});
+
+test('the bare aboyeur name is also the git role', () => {
+    assert.equal(run('git commit -m x', {
+        agent: 'aboyeur'
+    }), 'allow');
+});
+
+test('worktrees: add and remove are allowed for aboyeur, denied for the main session', () => {
+    for (const command of [
+        'git worktree add -b feat/x ../x develop',
+        'git worktree remove ../x'
+    ]) {
+        assert.equal(run(command), 'allow', command);
+        assert.equal(run(command, {
+            agent: ''
+        }), 'deny', command);
+    }
+});
+
+test('worktrees: forced removal and prune are asked', () => {
+    for (const command of [
+        'git worktree remove --force ../x',
+        'git worktree remove -f ../x',
+        'git worktree prune'
+    ]) {
+        assert.equal(run(command), 'ask', command);
+    }
+});
+
+// Absolute paths with forward slashes, as a POSIX shell takes them on every platform.
+const at = (path) => resolve(path).replaceAll('\\', '/');
+
+const folders = {
+    [at('/repo/main')]: 'develop',
+    [at('/repo/wt')]: 'feat/x',
+    [at('/repo/my wt')]: 'feat/y',
+    [at('/repo/other')]: 'feat/z'
+};
+
+const inFolder = (command, from = '/repo/main', { agent = 'brigade:aboyeur' } = {}) =>
+    decide({
+        command,
+        agent,
+        cwd: at(from),
+        protectedBranches,
+        branchOf: (dir) => folders[dir.replaceAll('\\', '/')] ?? '',
+        exists: (dir) => !dir.includes('missing')
+    });
+
+const verdict = (command, from, options) => inFolder(command, from, options)?.permissionDecision ?? null;
+
+test('git -C and cd are judged on the branch of the target folder', () => {
+    const wt = at('/repo/wt');
+    const main = at('/repo/main');
+
+    for (const command of [
+        `git -C ${wt} commit -m x`,
+        `git -C "${wt}" commit -m x`,
+        `cd "${wt}" && git commit -m x`,
+        `cd '${wt}'; git commit -m x`,
+        `cd ${wt}\ngit add a\ngit commit -m x`,
+        `cd ${wt} &&\ngit commit -m x`,
+        'git -C ../wt commit -m x',
+        'cd ../wt && git commit -m x',
+        'git -C .. -C wt commit -m x',
+        'cd .. && git -C wt commit -m x',
+        `git -C "${at('/repo/my wt')}" commit -m x`,
+        `cd "${at('/repo/my wt')}" && git commit -m x`,
+        `cd ${wt} && git commit -m "$(cat <<'EOF'\nfeat: x\nEOF\n)"`
+    ]) {
+        assert.equal(verdict(command), 'allow', command);
+    }
+
+    for (const command of [
+        `git -C ${main} commit -m x`,
+        `cd ${main} && git commit -m x`,
+        `git -C "${main}" reset HEAD~1`,
+        'cd ../main; git commit -m x',
+        'git -C ../main commit -m x'
+    ]) {
+        assert.equal(verdict(command, '/repo/wt'), 'ask', command);
+        assert.match(inFolder(command, '/repo/wt').reason, /"develop"/, command);
+    }
+});
+
+test('two folders in one command are judged apart', () => {
+    const wt = at('/repo/wt');
+    const main = at('/repo/main');
+
+    assert.equal(verdict(`git -C ${wt} commit -m x && git -C ${at('/repo/other')} commit -m y`), 'allow');
+    assert.equal(verdict(`git -C ${wt} commit -m x && git commit -m y`), 'ask');
+    assert.equal(verdict(`cd ${wt} && git commit -m x && cd ${main} && git commit -m y`, '/repo/wt'), 'ask');
+
+    // A created branch is only known in its own folder.
+    assert.equal(verdict(`git -C ${wt} switch -c feat/new && git commit -m x`), 'ask');
+    assert.equal(verdict(`git -C ${wt} switch develop && git -C ${at('/repo/other')} commit -m x`), 'allow');
+    assert.equal(verdict(`git switch -c feat/new && git -C ${main} commit -m x`), 'allow');
+    assert.equal(verdict(`git switch develop && git -C ${wt} commit -m x`), 'allow');
+    assert.equal(verdict(`git -C ${wt} switch develop && git -C ${wt} commit -m x`), 'ask');
+});
+
+test('a target folder that cannot be determined is asked', () => {
+    const wt = at('/repo/wt');
+
+    for (const command of [
+        'git -C $DIR commit -m x',
+        'git -C "$DIR" commit -m x',
+        'git -C $(pwd) commit -m x',
+        'git -C `git rev-parse --show-toplevel` commit -m x',
+        'git -C ~/wt commit -m x',
+        'git -C ../w* commit -m x',
+        'git -C ../missing commit -m x',
+        'cd $DIR && git commit -m x',
+        'cd $(pwd) && git commit -m x',
+        'cd ~ && git commit -m x',
+        'cd && git commit -m x',
+        'cd - && git commit -m x',
+        'cd ../missing; git commit -m x',
+        `pushd ${wt} && git commit -m x`,
+        'popd; git commit -m x',
+        `(cd ${wt} && git commit -m x)`,
+        `(cd ${wt}); git commit -m x`,
+        `bash -c "cd ${wt} && git commit -m x"`,
+        `eval "cd ${wt}"; git commit -m x`,
+        `cd ${wt} && bash -c "git commit -m x"`,
+        `true || cd ${wt} && git commit -m x`,
+        `true ||\ncd ${wt}; git commit -m x`,
+        `echo | cd ${wt} && git commit -m x`,
+        `cd ${wt} | cat; git commit -m x`,
+        `cd ${wt} || git commit -m x`,
+        `cd ${wt} && true & git commit -m x`,
+        `false && cd ${wt}; git commit -m x`,
+        `if true; then cd ${wt}; fi; git commit -m x`,
+        `git --git-dir=${wt}/.git commit -m x`,
+        `git --work-tree ${wt} commit -m x`,
+        `GIT_DIR=${wt}/.git git commit -m x`,
+        'cd $DIR && git switch -c feat/new && git commit -m x'
+    ]) {
+        assert.equal(verdict(command, '/repo/wt'), 'ask', command);
+    }
+
+    assert.equal(inFolder('git -C $DIR commit -m x').reason, 'Target folder cannot be analysed: confirm.');
+});
+
+test('folders change no other decision', () => {
+    const wt = at('/repo/wt');
+
+    assert.equal(verdict('git -C $DIR status'), null);
+    assert.equal(verdict('cd $DIR && git log'), null);
+    assert.equal(verdict(`git -C ${wt} commit -m x`, '/repo/main', {
+        agent: ''
+    }), 'deny');
+
+    assert.equal(verdict(`git -C ${wt} push`), 'ask');
+    assert.equal(verdict(`cd ${wt} && git merge develop`), 'ask');
+    assert.equal(verdict('git -C $DIR reset --hard'), 'deny');
+});
+
+test('cd and -C inside a commit message do not count', () => {
+    for (const command of [
+        'git commit -m "cd /x && git -C /x commit"',
+        'git commit -m \'-C /x; cd /x\'',
+        'git commit -m "docs: a\ncd /x\n-C /x"'
+    ]) {
+        assert.equal(verdict(command, '/repo/wt'), 'allow', command);
+        assert.equal(verdict(command, '/repo/main'), 'ask', command);
+    }
+});
+
+test('Git Bash drive paths are read on win32', {
+    skip: process.platform !== 'win32'
+}, () => {
+    const posix = at('/repo/wt').replace(/^([A-Za-z]):/, (_, drive) => `/${drive.toLowerCase()}`);
+
+    assert.equal(verdict(`git -C ${posix} commit -m x`), 'allow');
+    assert.equal(verdict(`cd "${posix}" && git commit -m x`), 'allow');
+    assert.equal(verdict('cd /tmp && git commit -m x', '/repo/wt'), 'ask');
+});
+
+test('the spawned hook reads the branch of the targeted worktree', async () => {
+    const { execFileSync } = await import('node:child_process');
+    const { mkdtempSync, rmSync } = await import('node:fs');
+    const { tmpdir } = await import('node:os');
+    const { join } = await import('node:path');
+    const hook = fileURLToPath(new URL('../hooks/git-guard.mjs', import.meta.url));
+    const base = mkdtempSync(join(tmpdir(), 'brigade-guard-'));
+    const repo = join(base, 'main');
+    const worktree = join(base, 'my wt');
+    const posix = (path) => path.replaceAll('\\', '/');
+
+    const git = (...args) => execFileSync('git', args, {
+        cwd: repo,
+        stdio: 'ignore'
+    });
+
+    const env = {
+        ...process.env
+    };
+
+    delete env.BRIGADE_GIT_GUARD;
+    delete env.BRIGADE_UNPROTECT_REFERENCE_BRANCH;
+
+    const out = (command, cwd) => {
+        const result = spawnSync(process.execPath, [
+            hook
+        ], {
+            input: JSON.stringify({
+                agent_type: 'brigade:aboyeur',
+                agent_id: 'test-agent',
+                tool_input: {
+                    command
+                },
+                cwd
+            }),
+            encoding: 'utf8',
+            env: {
+                ...env,
+                CLAUDE_PROJECT_DIR: repo
+            }
+        });
+
+        assert.equal(result.status, 0);
+
+        return result.stdout;
+    };
+
+    try {
+        execFileSync('git', [
+            'init',
+            '-q',
+            '-b',
+            'develop',
+            repo
+        ]);
+
+        git('-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-q', '--allow-empty', '-m', 'init');
+        git('worktree', 'add', '-q', '-b', 'feat/x', worktree);
+
+        assert.match(out(`git -C "${posix(worktree)}" commit -m x`, repo), /"allow"/);
+        assert.match(out(`cd "${posix(worktree)}" && git commit -m x`, repo), /"allow"/);
+        assert.match(out(`git -C "${posix(repo)}" commit -m x`, worktree), /"ask"/);
+        assert.match(out(`cd "${posix(repo)}" && git commit -m x`, worktree), /"ask"/);
+        assert.match(out('git -C ../missing commit -m x', worktree), /Target folder cannot be analysed/);
+    } finally {
+        rmSync(base, {
+            recursive: true,
+            force: true
+        });
+    }
 });
