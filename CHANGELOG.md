@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file. See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [2.0.2](https://github.com/front-factory/brigade/compare/v2.0.1...v2.0.2) (2027-01-01)
+
+### Bug Fixes
+
+* **agents:** quote the descriptions to keep the frontmatter valid YAML ([400b279](https://github.com/front-factory/brigade/commit/400b2790eebb130718d680af1bed1e5d323cb3d7))
+
 ## [2.0.1](https://github.com/front-factory/brigade/compare/v2.0.0...v2.0.1) (2027-01-01)
 
 ### Bug Fixes
