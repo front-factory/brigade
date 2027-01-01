@@ -78,11 +78,29 @@ Project files:
 
 ## How a feature runs
 
-1. `brainstorming`: questions, approaches, then a spec you approve.
-2. `writing-plans`: a plan of small steps.
-3. `using-worktrees`: the feature gets its own branch and worktree.
+1. `brainstorming`: questions, then approaches. You pick one.
+2. `using-worktrees`: the feature gets its own branch and worktree, where the spec is written. You approve it.
+3. `writing-plans`: a plan of small steps.
 4. `executing-plans`: after your go on the plan, each step goes to a fresh commis, is reviewed by the chef de partie and committed. Your go covers the commit of each reviewed step, never a push. Two failed review rounds escalate to Opus, and a final Opus review covers the branch.
 5. `finishing-branch`: final check, then pull request, local merge, keep or discard.
+
+Example, condensed:
+
+```
+You             Add a maxLength option to slug(): cut at the last whole word.
+Aboyeur         Creates feat/slug-max-length in its own worktree.
+Sous-chef       Spec: examples, edge cases, out of scope. Do you approve it?
+You             Yes.
+Sous-chef       Plan: 1. truncate, 2. reject invalid values, 3. check it all. Shall I start?
+You             Go.
+Commis          Step 1: failing tests first, then the code.
+Chef de partie  Review: slow on very long inputs. Back to the commis, fixed, approved.
+Aboyeur         Commits step 1. The next steps run the same way.
+Chef de partie  Final review of the whole branch: nothing to report.
+Sous-chef       Pull request, local merge, keep or discard?
+```
+
+Your part: answer the questions, then decide on the spec, the plan and the end of the branch. Brigade also stops for a risky command or a choice that is yours.
 
 TDD is mandatory. Small work skips the feature flow and ends with a commit on the current branch.
 
