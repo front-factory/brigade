@@ -3,7 +3,7 @@
 Date: 2026-10-25
 Baseline commit: 5aa289b
 Scope: context that the Brigade kit injects into Claude sessions (templates/web/.claude/: rules, agents, skills, commands, settings.json, hooks) and the delegation flow, looked at for token savings. The same findings apply to the dogfood copy in .claude/.
-Status: open
+Status: closed
 
 ## Findings
 
@@ -15,4 +15,4 @@ Status: open
 | T4 | low | templates/web/.claude/skills/*/SKILL.md, agents/*.md | Long `description` fields (feature, audit, session-start, implementer) are listed in every session. Shorten to trigger conditions only (~1 line each). | fixed | Descriptions of skills, implementer and git-operator cut to the trigger |
 | T5 | low | templates/web/.claude/settings.json | The `deny` list only covers lockfiles, node_modules, dist, build. Add other noisy paths never worth reading (e.g. `.next/**`, `coverage/**`, `**/*.map`, `**/*.min.js`, `.git/**`), possibly per detected stack. Also, the rule line "Do not read node_modules, lockfiles or build output" in rules/brigade.md duplicates the enforced deny list and could be dropped. | fixed | Static deny list extended (.next, coverage, .git, *.map, *.min.js, no stack detection); rule line dropped |
 | T6 | medium | templates/web/.claude/rules/brigade.md (Roles) | Every code change is delegated to `implementer`, a cold-start subagent that re-reads files and returns a report. For trivial edits (one line, a typo, a config value) this costs more than editing directly. Decision to take: allow the main session to make trivial edits, or keep the strict separation. | fixed | Kept the strict separation (decision `defaultMode: plan`); briefs now carry the exact excerpt and small tasks run at effort low. Branch feat/cheaper-briefs. |
-| T7 | low | templates/web/.claude/settings.json | `model: opusplan` + `effortLevel: medium` is a trade-off, not a bug: a lower default effort for the main session (`low`) or Sonnet for plan mode saves output/thinking tokens. | deferred | User's choice, already adjustable with /brigade-settings |
+| T7 | low | templates/web/.claude/settings.json | `model: opusplan` + `effortLevel: medium` is a trade-off, not a bug: a lower default effort for the main session (`low`) or Sonnet for plan mode saves output/thinking tokens. | wontfix | removed in 2.0: the npm CLI and its templates are gone (plugin) |
