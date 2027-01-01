@@ -34,7 +34,7 @@ Goal: show the progress of the current feature in a band above the prompt, and r
       check: 8 denials out of 8 (3 copies and the old version, 2 guards each), written under Rulings.
       model: sonnet
 
-- [ ] 3. Pure logic: the stage
+- [x] 3. Pure logic: the stage
       files: `hooks/band-logic.mjs` (new), `test/band-logic.test.js` (new)
       test: `stage({ spec, plan, commis })`, texts or null and a boolean. Cases: no spec gives null; no plan gives Spec, with or without a commis; a plan with nothing ticked and no commis gives Plan; with a commis, Build 0/N; one ticked step, Build 1/N; all ticked, Review, with or without a commis; a plan with no step gives Plan; indented `- [x]` lines are not counted; CRLF texts work. Fails first on the missing module.
       change: export `stage`, returning `{ current: 'Spec' | 'Plan' | 'Build' | 'Review', ticked, total }`. A step is a line starting with `- [ ]` or `- [x]` at column zero. Review needs `total > 0`.
