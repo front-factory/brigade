@@ -2,6 +2,30 @@
 
 All notable changes to this project will be documented in this file. See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [2.0.0](https://github.com/front-factory/brigade/compare/v1.13.0...v2.0.0) (2027-01-01)
+
+### ⚠ BREAKING CHANGES
+
+* **plugin:** the npm CLI, its status line and the copied kit are
+  removed; run /brigade:migrate in a 1.x project.
+
+### Features
+
+* **agents:** add the commis, chef-de-partie and aboyeur agents ([79c6622](https://github.com/front-factory/brigade/commit/79c66224f055f3f26db2b6d9aef5b4934bf9f70a))
+* **commands:** add the init, settings and migrate commands ([a19a6e1](https://github.com/front-factory/brigade/commit/a19a6e10a2fb89a3119a2c5ca27678fd104378cf))
+* **hooks:** guard git and edits by role ([ea76be9](https://github.com/front-factory/brigade/commit/ea76be92a839578ec17a9bb2a0d056ca1985db36))
+* **hooks:** inject the bootstrap and project options at session start ([e0513e0](https://github.com/front-factory/brigade/commit/e0513e0d6b8cb1173cbc73e88f085cd29dae1a57))
+* **plugin:** replace the npm cli with a Claude Code plugin ([eed200e](https://github.com/front-factory/brigade/commit/eed200e343486ce56808f9d68d47dfd5d623c42a))
+* **skills:** add the feature workflow and discipline skills ([172c038](https://github.com/front-factory/brigade/commit/172c038a1c63a9a4bb75844084d08c72514f8438))
+
+### Bug Fixes
+
+* **templates:** allow unknown git subcommands for the main session ([1781b64](https://github.com/front-factory/brigade/commit/1781b64081c910f2896dfe998d0a5eb611ec1445))
+
+### Dependencies
+
+* **deps:** remove @clack/prompts ([2aeb9eb](https://github.com/front-factory/brigade/commit/2aeb9ebf74657ea54e76584a1914b16a1e2e9876))
+
 ## [1.13.0](https://github.com/front-factory/brigade/compare/v1.12.0...v1.13.0) (2026-11-19)
 
 ### Features
