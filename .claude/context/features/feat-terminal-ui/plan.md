@@ -55,7 +55,7 @@ Goal: show the progress of the current feature in a band above the prompt, and r
       check: `npm test` and `npm run lint` pass.
       model: sonnet
 
-- [ ] 6. Module: read the features and draw line 1
+- [x] 6. Module: read the features and draw line 1
       files: `hooks/band.mjs`, `test/band.test.ts` (new), `eslint.config.js`
       test: `test/band.test.ts`, `import { test, expect, mock } from 'claude-code/testing'`. Facts, checked by a probe:
       - each test is `async ($, on)`; `on` stands for the engine: `on('session.cwd', () => ({ value: '/repo' }))`, `on('process.run', (_, e) => ({ value: { exitCode: 0, stdout, stderr: '', isStdoutTruncated: false, isStderrTruncated: false } }))` with `e.argv`, `on('fs.read', (_, e) => ({ value: text }))`, `on('fs.stat', () => ({ value: { kind: 'file', size: 1, mtimeMs, isLink: false } }))`, `on('fs.exists', () => ({ value: true }))`; a hook that throws makes the plugin's call reject;

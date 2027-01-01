@@ -119,6 +119,18 @@ export default defineConfig([
         }
     },
     {
+        name: 'brigade/rules-hooks-module',
+        files: [
+            'hooks/band.mjs'
+        ],
+        languageOptions: {
+            globals: {
+                // The engine provides it to hooks modules.
+                h: 'readonly'
+            }
+        }
+    },
+    {
         name: 'brigade/rules-tests',
         files: [
             'test/**/*.js'
