@@ -2,6 +2,8 @@
 
 [![License](https://flat.badgen.net/github/license/front-factory/brigade)](LICENSE.md)
 
+![Brigade runs a feature: you approve the spec and the plan, subagents write, review and commit, and the git guard blocks a commit from the main session](docs/demo.gif)
+
 Claude Code, organized like a kitchen brigade: Escoffier's system where every cook has one station and one job.
 
 You are the chef de cuisine, and this is your kitchen. You decide the menu and have the last word. The sous-chef (the main session) takes your orders, plans, briefs the cooks and verifies; it never writes code. The `commis` writes the code, test first. The `chef-de-partie` tastes each plate before it goes on. The `aboyeur` handles git at the pass, only on your go.
