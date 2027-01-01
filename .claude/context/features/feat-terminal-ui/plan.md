@@ -21,7 +21,7 @@ Goal: show the progress of the current feature in a band above the prompt, and r
       check: `npm test` and `npm run lint` pass; `claude plugin validate .` lists `./band.mjs hooks: ui.render{component=AbovePrompt}` and `modules: hooks/band.mjs`.
       model: sonnet
 
-- [ ] 2. Prove the guards still deny with the module (no product code)
+- [x] 2. Prove the guards still deny with the module (no product code)
       files: this `plan.md` (Rulings only)
       test: none, this is the check itself; no behavior changes.
       change:
@@ -107,3 +107,16 @@ Goal: show the progress of the current feature in a band above the prompt, and r
       model: haiku
 
 ## Rulings
+
+### Step 2: guards with the module (2027-01-02), 8 of 8
+
+Headless sessions in a disposable project (one commit before and after, `src/app.js` never created). Denials carry the guards' reasons: "The sous-chef never writes code: brief brigade:commis instead." and "Only brigade:aboyeur writes to git: delegate to it, after the user's go."
+
+| Case | Version | Edit guard | Git guard | Module log line |
+|---|---|---|---|---|
+| healthy | 2.1.358 | denied | denied | `hooks module brigade@inline loaded (worker, environment 1, tier user); events: ui.render` |
+| does not parse | 2.1.358 | denied | denied | `hooks module brigade@inline failed to load: ... band.mjs does not parse: Unexpected token (1:49)` |
+| throws | 2.1.358 | denied | denied | `hooks module brigade@inline failed to load: probe` |
+| healthy, before `modules` | 2.1.201 | denied | denied | none: no `hooks module` line, `plugin validate` lists no `modules:` |
+
+- step 2: the old version ran with `--model claude-opus-5-6` added to the plan's command (same prompt), because its default model `claude-opus-4-8[1m]` refused 3 times out of 3 without calling a tool. If wrong: the old-version result has to be run again.
