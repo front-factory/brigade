@@ -29,3 +29,39 @@ export function stage({ spec, plan, commis }) {
         total
     };
 }
+
+// Blocks of `git worktree list --porcelain`; detached and bare ones have no branch line.
+export function worktrees(porcelain) {
+    return porcelain.split(/\r?\n\r?\n/).flatMap((block) => {
+        const path = /^worktree (.+?)$/m.exec(block);
+        const branch = /^branch refs\/heads\/(.+?)$/m.exec(block);
+
+        return path && branch
+            ? [
+                {
+                    path: path[1],
+                    branch: branch[1]
+                }
+            ]
+            : [];
+    });
+}
+
+export function folderName(branch) {
+    return branch.replaceAll('/', '-');
+}
+
+// The session's own feature first, else the most recently changed one.
+export function pickFeature(features, sessionBranch) {
+    if (features.length === 0) {
+        return null;
+    }
+
+    const feature = features.find((item) => item.branch === sessionBranch)
+        ?? features.reduce((latest, item) => (item.changed > latest.changed ? item : latest));
+
+    return {
+        feature,
+        others: features.length - 1
+    };
+}

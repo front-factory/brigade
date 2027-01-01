@@ -41,7 +41,7 @@ Goal: show the progress of the current feature in a band above the prompt, and r
       check: `npm test` and `npm run lint` pass.
       model: sonnet
 
-- [ ] 4. Pure logic: the feature choice
+- [x] 4. Pure logic: the feature choice
       files: `hooks/band-logic.mjs`, `test/band-logic.test.js`
       test: `worktrees(porcelain)` reads `git worktree list --porcelain` (blocks of `worktree <path>` then `branch refs/heads/<name>`; a `detached` or `bare` block is skipped; paths with spaces; CRLF). `folderName('feat/a/b')` is `feat-a-b`. `pickFeature(features, sessionBranch)` with `features` as `{ branch, path, changed }`: empty gives null; the session branch wins over a later change; otherwise the greatest `changed`; `others` is the count of the rest.
       change: export the three functions; `pickFeature` returns `{ feature, others }` or null.
