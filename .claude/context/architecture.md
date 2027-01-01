@@ -12,15 +12,19 @@ Layout:
 - `skills/`: the workflow skills, the disciplines and the kept ones (`audit`, `debug`), one folder each with a `SKILL.md`.
 - `commands/`: `/brigade:init`, `/brigade:settings` and `/brigade:migrate`, as prompts.
 - `hooks/`:
-  - `hooks.json`: registers the three hooks.
+  - `hooks.json`: registers the three hooks and the band's module.
   - `run-node.sh`: launcher that finds `node` and fails open when it is missing.
   - `options.mjs`: shared option detection, used by `session-start.mjs` and `git-guard.mjs`.
   - `payload.mjs`: reads the hook payload and writes the decision, shared by both guards.
   - `session-start.mjs`: injects the bootstrap and the project context.
   - `git-guard.mjs`: PreToolUse on Bash, allows, asks or denies git commands.
   - `edit-guard.mjs`: PreToolUse on Edit, Write, MultiEdit and NotebookEdit, keeps the main session out of the code.
-- `test/`: `node:test` suites:
+  - `band.mjs`: hooks module of the band, reads through the engine API and draws.
+  - `band-logic.mjs`: pure logic of the band (stage, feature choice, lines of text).
+- `test/`: `node:test` suites, and one plugin test:
   - `agents.test.js`: agent frontmatter and key phrases.
+  - `band-logic.test.js`: the band's logic.
+  - `band.test.ts`: the band's module, run by `claude plugin test .`. Local only: CI has no claude CLI.
   - `commands.test.js`: command frontmatter and cross-references.
   - `edit-guard.test.js`: the edit guard.
   - `guard.test.js`: the git guard.
@@ -39,6 +43,11 @@ Session start flow:
 3. It adds the project options (`.claude/brigade.json` over detection), the current branch, the feature folder of the branch (goal, next step), the open audits and `decisions.md`.
 4. It returns them as `additionalContext`, and the banner with the plugin version as `systemMessage`.
 5. Each part is dropped alone on error: the hook never fails the session.
+
+Band flow:
+1. `band.mjs` lists the worktrees and the session's branch with git, looks for `spec.md` in each feature folder, reads `spec.md` and `plan.md` of the picked one and lists the running subagents.
+2. It refreshes at session start, when a subagent is spawned or starts a turn, when any turn ends, and every 10 s while a feature is shown.
+3. It draws the band above the prompt. Any error: no band.
 
 Guard decision: each guard reads the tool call from stdin. A call with an `agent_id` comes from a subagent; without it, from the main session. The git guard lets only `brigade:aboyeur` write to git and asks or denies the risky commands. It judges a write on the branch of the folder the command targets (`git -C`, `cd`), and asks when it cannot read that folder. The edit guard denies the main session any path inside the project but `README.md`, Markdown under `docs/` and `.claude/context/`, `.claude/settings.json` and `.claude/settings.local.json`, then allows `~/.claude/` and the temp folder outside it.
 

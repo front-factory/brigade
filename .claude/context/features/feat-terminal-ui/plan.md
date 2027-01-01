@@ -78,7 +78,7 @@ Goal: show the progress of the current feature in a band above the prompt, and r
       check: `claude plugin test .`, `claude plugin validate .`, `npm test` and `npm run lint` pass. The "gating hook without .catch: agent.spawn" note of validate is expected: a skipped hook lets the subagent start.
       model: sonnet
 
-- [ ] 8. Document the band
+- [x] 8. Document the band
       files: `README.md`, `.claude/context/architecture.md`, `.claude/context/decisions.md`, `.claude/context/decisions-archive.md`
       test: none, documentation only.
       change: README "What you get": the band, its two lines, when it shows (a feature with spec.md in a worktree of the repository), `+N`, that it only reads, that ctrl+x ctrl+a collapses it, and that it may be absent (older Claude Code, and installed plugins' modules depend on a rollout flag). architecture.md: add `band.mjs` and `band-logic.mjs` to `hooks/`, `band.test.ts` and `band-logic.test.js` to `test/`, say `hooks.json` registers the module too, and that `claude plugin test .` is local only. decisions.md: replace the "No status line" line with the decision taken (a band drawn by a hooks module; no status line, no `engines` in plugin.json because it would switch the guards off too); move the old line to the archive under a dated "Replaced" heading. By team decision the main session writes documentation itself.

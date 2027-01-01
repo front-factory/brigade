@@ -70,6 +70,19 @@ Hooks:
 - Git guard: allows, asks or denies git commands.
 - Edit guard: keeps the main session out of the code; in the project it writes only the documentation and the two settings files of Claude Code.
 
+Band, above the prompt, the progress of the current feature:
+
+```
+Brigade  feat/export-csv   Spec ✓  Plan ✓  Build 3/7  Review
+commis · Add the CSV serializer
+```
+
+- It shows when a branch checked out in a worktree of the repository has a feature folder with `spec.md`. The session's branch comes first, then the latest change; `+N` counts the other features.
+- The second line appears only while a Brigade subagent runs: its role and task, the latest started, with `+N` for the others.
+- It only reads: it writes nothing and blocks nothing.
+- `ctrl+x ctrl+a` collapses it.
+- It may be absent: older Claude Code versions do not draw it, and for installed plugins it seems to depend on a gradual rollout on Anthropic's side (an observation, not a confirmed fact). The guards do not depend on it.
+
 Project files:
 
 - `.claude/brigade.json`: project options (branches, package manager, commands, commit format, languages).

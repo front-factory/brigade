@@ -18,7 +18,7 @@
 - Every feature runs in its own worktree; its spec.md and plan.md are committed with the branch and removed when it ends.
 - The go on a plan covers the commit of each reviewed step on the feature branch, never a push.
 - Each step gets a fresh commis on the step's model; 2 failed review rounds escalate to Opus; a final Opus review covers the branch.
-- No status line: a plugin cannot provide one, and the session start banner shows the version.
+- A hooks module draws the feature's progress in a band above the prompt: it stays visible with no command to learn. No status line, and no `engines` in `plugin.json`: a copy outside its range is off whole, guards included.
 - Releases are automated by semantic-release from Conventional Commits, with no npm publish: the `version` script syncs `.claude-plugin/plugin.json`. Version and CHANGELOG are never edited by hand.
 - `node_modules` stays readable: a targeted read of the installed version beats web docs; broad searches skip it through `.gitignore`.
 - This repo dogfoods the plugin through a directory marketplace (`./`); `test/settings.test.js` guards the dogfood config.
