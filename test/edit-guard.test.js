@@ -129,3 +129,68 @@ test('the case of a settings path only matters outside win32', () => {
 
     assert.equal(decision?.permissionDecision ?? null, process.platform === 'win32' ? null : 'deny');
 });
+
+test('the main session may write the documentation of the project', () => {
+    // null, never "allow": the permission prompt of Claude Code still applies.
+    for (const filePath of [
+        join(project, 'README.md'),
+        join(project, 'docs', 'guide.md'),
+        join(project, 'docs', 'sub', 'guide.md'),
+        join(project, '.claude', 'context', 'decisions.md'),
+        join(project, '.claude', 'context', 'features', 'feat-x', 'plan.md'),
+        `${project}/src/../docs/guide.md`
+    ]) {
+        assert.equal(editIn(filePath), null, filePath);
+    }
+});
+
+test('the main session is denied on what only looks like documentation', () => {
+    for (const filePath of [
+        join(project, 'docs', 'build.js'),
+        `${project}/docs/x.md/../../src/a.js`,
+        join(project, 'src', 'README.md'),
+        join(project, 'README.md.js'),
+        join(project, 'CLAUDE.md'),
+        join(project, 'skills', 'debug', 'SKILL.md'),
+        join(project, 'agents', 'commis.md'),
+        join(project, '.claude', 'rules', 'x.md'),
+        join(project, '.claude', 'context', 'x.js'),
+        join(project, 'docs-old', 'x.md'),
+        join(project, '.claude', 'context-old', 'x.md')
+    ]) {
+        assert.equal(editIn(filePath)?.permissionDecision, 'deny', filePath);
+    }
+});
+
+test('the case of a documentation path only matters outside win32', () => {
+    for (const filePath of [
+        join(project, 'readme.MD'),
+        join(project, 'Docs', 'Guide.MD')
+    ]) {
+        assert.equal(editIn(filePath)?.permissionDecision ?? null, process.platform === 'win32' ? null : 'deny', filePath);
+    }
+});
+
+test('the script judges a main-session notebook by its notebook_path', () => {
+    const run = (notebookPath) => spawnSync(process.execPath, [
+        SCRIPT
+    ], {
+        input: JSON.stringify({
+            tool_input: {
+                notebook_path: notebookPath
+            }
+        }),
+        encoding: 'utf8',
+        env: {
+            ...process.env,
+            CLAUDE_PROJECT_DIR: join(homedir(), 'project')
+        }
+    });
+
+    const inside = run(join(homedir(), 'project', 'a.ipynb'));
+
+    assert.equal(JSON.parse(inside.stdout).hookSpecificOutput.permissionDecision, 'deny');
+
+    // A path that is not read is denied too: only the allowed one shows that notebook_path is used.
+    assert.equal(run(join(tmpdir(), 'brigade-notebook', 'a.ipynb')).stdout, '');
+});

@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 // Edit guard (PreToolUse on Edit, Write, MultiEdit and NotebookEdit): the main session (the sous-chef) never writes code.
-// In the project it may only write `.claude/settings.json` and `.claude/settings.local.json`: a settings change needs
-// the user's own approval, which a subagent does not get. The permission prompt of Claude Code still applies.
+// In the project it may only write the documentation (`README.md`, Markdown under `docs/` and `.claude/context/`),
+// `.claude/settings.json` and `.claude/settings.local.json`: a settings change needs the user's own approval, which a
+// subagent does not get. The permission prompt of Claude Code still applies.
 // Reads the hook payload on stdin; `agent_id` is set only inside a subagent (`agent_type` is also set with `--agent`).
 import { homedir, tmpdir } from 'node:os';
 import {
@@ -35,7 +36,15 @@ export function decideEdit({ agentId, filePath, home, tmp, project }) {
         'settings.local.json'
     ].some((name) => fold(resolve(filePath)) === fold(resolve(project, '.claude', name)));
 
-    if (isSettings) {
+    const isDoc = inProject && (
+        fold(resolve(filePath)) === fold(resolve(project, 'README.md'))
+        || fold(resolve(filePath)).endsWith(fold('.md')) && [
+            'docs',
+            join('.claude', 'context')
+        ].some((folder) => inside(filePath, join(project, folder)))
+    );
+
+    if (isSettings || isDoc) {
         return null;
     }
 

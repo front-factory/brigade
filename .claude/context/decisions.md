@@ -24,3 +24,4 @@
 - This repo dogfoods the plugin through a directory marketplace (`./`); `test/settings.test.js` guards the dogfood config.
 - The edit guard checks the project before its exceptions: a project under the temp folder stays guarded.
 - The main session writes the Claude Code settings files itself: a subagent refuses a settings change on a relayed approval.
+- The main session writes the documentation itself, and tiny code work skips the chef de partie: an agent per line of documentation costs more than it protects.

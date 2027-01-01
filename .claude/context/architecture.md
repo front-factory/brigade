@@ -40,7 +40,7 @@ Session start flow:
 4. It returns them as `additionalContext`, and the banner with the plugin version as `systemMessage`.
 5. Each part is dropped alone on error: the hook never fails the session.
 
-Guard decision: each guard reads the tool call from stdin. A call with an `agent_id` comes from a subagent; without it, from the main session. The git guard lets only `brigade:aboyeur` write to git and asks or denies the risky commands. It judges a write on the branch of the folder the command targets (`git -C`, `cd`), and asks when it cannot read that folder. The edit guard denies the main session any path inside the project but `.claude/settings.json` and `.claude/settings.local.json`, then allows `~/.claude/` and the temp folder outside it.
+Guard decision: each guard reads the tool call from stdin. A call with an `agent_id` comes from a subagent; without it, from the main session. The git guard lets only `brigade:aboyeur` write to git and asks or denies the risky commands. It judges a write on the branch of the folder the command targets (`git -C`, `cd`), and asks when it cannot read that folder. The edit guard denies the main session any path inside the project but `README.md`, Markdown under `docs/` and `.claude/context/`, `.claude/settings.json` and `.claude/settings.local.json`, then allows `~/.claude/` and the temp folder outside it.
 
 ## Conventions
 

@@ -6,7 +6,7 @@
 
 Claude Code, organized like a kitchen brigade: Escoffier's system where every cook has one station and one job.
 
-You are the chef de cuisine, and this is your kitchen. You decide the menu and have the last word. The sous-chef (the main session) takes your orders, plans, briefs the cooks and verifies; it never writes code. The `commis` writes the code, test first. The `chef-de-partie` tastes each plate before it goes on. The `aboyeur` handles git at the pass, only on your go.
+You are the chef de cuisine, and this is your kitchen. You decide the menu and have the last word. The sous-chef (the main session) takes your orders, plans, briefs the cooks and verifies; it never writes code. The `commis` writes the code, test first. The `chef-de-partie` tastes each plate before it goes on, tiny ones excepted. The `aboyeur` handles git at the pass, only on your go.
 
 Why work this way:
 
@@ -68,7 +68,7 @@ Hooks:
 
 - Session start: injects the bootstrap, the options, the branch, the feature state, the open audits and the decisions.
 - Git guard: allows, asks or denies git commands.
-- Edit guard: keeps the main session out of the code; in the project it writes only the two settings files of Claude Code.
+- Edit guard: keeps the main session out of the code; in the project it writes only the documentation and the two settings files of Claude Code.
 
 Project files:
 
@@ -104,7 +104,7 @@ Sous-chef       Pull request, local merge, keep or discard?
 
 Your part: answer the questions, then decide on the spec, the plan and the end of the branch. Brigade also stops for a risky command or a choice that is yours.
 
-TDD is mandatory. Small work skips the feature flow and ends with a commit on the current branch.
+TDD is mandatory. Small work skips the feature flow and ends with a commit on the current branch; tiny work also skips the chef de partie, and the sous-chef writes documentation itself.
 
 ## Guards
 
@@ -114,7 +114,7 @@ The guards are safety nets, not security boundaries. The git guard parses the te
 - `push`, `merge`, `rebase` and recoverable discards (`restore`, `checkout --`, `branch -D`, `stash drop`, `tag -d`) ask for confirmation.
 - Irreversible commands (`reset --hard`, force push, `clean -f`, history rewrites) are denied.
 - The default branch and the reference branch are protected: a commit on them asks for confirmation. The guard reads the branch of the folder the command targets (`git -C`, `cd`), and asks when it cannot read that folder.
-- The edit guard keeps the main session out of the code: a path inside the project is denied, except `.claude/settings.json` and `.claude/settings.local.json` (the permission prompt of Claude Code still applies), even when the project lives in the temp folder. Outside the project, `~/.claude/` (plans, memory) and the temp folder stay writable.
+- The edit guard keeps the main session out of the code: a path inside the project is denied, except the documentation (`README.md`, Markdown under `docs/` and `.claude/context/`), `.claude/settings.json` and `.claude/settings.local.json` (the permission prompt of Claude Code still applies), even when the project lives in the temp folder. The exception covers the project folder of the session, not a feature worktree next to it. Outside the project, `~/.claude/` (plans, memory) and the temp folder stay writable.
 - Both guards tell a subagent from the main session by `agent_id`.
 - `/brigade:settings` sets `BRIGADE_GIT_GUARD=off`, `BRIGADE_EDIT_GUARD=off` and `BRIGADE_UNPROTECT_REFERENCE_BRANCH=1` for you only.
 - The hooks run through a launcher that looks for `node`. If it finds none, it fails open: the guards are off for the session. Add `node` to the PATH of non-interactive shells and restart.
