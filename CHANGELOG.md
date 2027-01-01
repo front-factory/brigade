@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file. See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [2.1.0](https://github.com/front-factory/brigade/compare/v2.0.2...v2.1.0) (2027-01-01)
+
+### Features
+
+* add a short circuit for tiny work ([88a8faf](https://github.com/front-factory/brigade/commit/88a8fafe2f340dcff56e91a02b7f249f6e946550))
+
 ## [2.0.2](https://github.com/front-factory/brigade/compare/v2.0.1...v2.0.2) (2027-01-01)
 
 ### Bug Fixes

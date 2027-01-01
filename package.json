@@ -1,6 +1,6 @@
 {
     "name": "@frontfactory/brigade",
-    "version": "2.0.2",
+    "version": "2.1.0",
     "description": "Plan, TDD, code review and git guardrails for Claude Code: specialized subagents write, review and commit, and nothing is pushed without your go.",
     "type": "module",
     "scripts": {
