@@ -14,6 +14,16 @@ let timer = null;
 let started = 0;
 let applied = 0;
 
+// Subagents whose run ended: the list may still call them running at that moment.
+const ended = new Set();
+
+// `pending` is about to run, `waiting` holds inside its run.
+const RUNNING = [
+    'pending',
+    'running',
+    'waiting'
+];
+
 async function git($, cwd, args) {
     const result = await $.process.run([
         'git',
@@ -58,6 +68,13 @@ async function featureOf($, { path, branch }) {
     }
 }
 
+// The running subagents, the latest started last.
+async function runningAgents($) {
+    return (await $.agent.list())
+        .filter(({ id, status }) => RUNNING.includes(status) && !ended.has(id))
+        .sort((a, b) => a.startTime - b.startTime);
+}
+
 async function readBand($) {
     const cwd = await $.session.cwd();
 
@@ -91,15 +108,17 @@ async function readBand($) {
     const spec = await $.fs.read(`${folder}/spec.md`);
     const plan = await $.fs.exists(`${folder}/plan.md`) ? await $.fs.read(`${folder}/plan.md`) : null;
 
+    const agents = await runningAgents($);
+
     return {
         branch,
         others: picked.others,
         stage: stage({
             spec,
             plan,
-            commis: false
+            commis: agents.some((agent) => agent.type === 'brigade:commis')
         }),
-        agents: []
+        agents
     };
 }
 
@@ -145,8 +164,33 @@ export function register(on) {
         return result;
     });
 
+    // The spawn is never denied nor rewritten.
+    on('agent.spawn', async ($, e, next) => {
+        const result = await next(e);
+
+        void refresh($);
+
+        return result;
+    });
+
+    // Also a finished subagent that a message wakes: it runs again.
+    on('turn.start', async ($, e, next) => {
+        const result = await next(e);
+
+        if (e.agentId !== undefined) {
+            ended.delete(e.agentId);
+            void refresh($);
+        }
+
+        return result;
+    });
+
     on('turn.complete', async ($, e, next) => {
         const result = await next(e);
+
+        if (e.agentId !== undefined) {
+            ended.add(e.agentId);
+        }
 
         void refresh($);
 

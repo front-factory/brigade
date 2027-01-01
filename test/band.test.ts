@@ -32,7 +32,11 @@ function engine(on) {
         broken: null as string | null,
         brokenPath: null as string | null,
         delay: 0,
-        runs: 0
+        runs: 0,
+        // What `$.agent.list()` answers, and the id the next spawn gets.
+        agents: [] as Record<string, unknown>[],
+        spawned: 'a1' as string | null,
+        spawnDelay: 0
     }
     const clock = mock.clock(on)
     const find = (path: string) => Object.keys(world.files).find((key) => path.replaceAll('\\', '/').endsWith(key))
@@ -98,8 +102,32 @@ function engine(on) {
             value: world.files[find(e.path)!]
         }
     })
+    on('agent.list', () => {
+        check('agent.list', '')
+
+        return {
+            value: world.agents
+        }
+    })
+    on('agent.spawn', async () => {
+        if (world.spawnDelay > 0) {
+            await clock.sleep(world.spawnDelay)
+        }
+
+        return world.spawned === null
+            ? {
+                deny: 'no'
+            }
+            : {
+                model: 'x',
+                agentId: world.spawned
+            }
+    })
     on('session.start', (_, e) => ({
         cwd: e.cwd
+    }))
+    on('turn.start', (_, e) => ({
+        turnId: e.turnId
     }))
     on('turn.complete', () => ({
         text: ''
@@ -330,4 +358,252 @@ test('the timer stops with the band and comes back with it', async ($, on) => {
     await clock.advance(10000)
 
     expect(await shown($, clock)).toBe(line(5))
+})
+
+const agent = (id: string, description: string, startTime: number, extra = {}) => ({
+    id,
+    type: 'brigade:commis',
+    description,
+    status: 'running',
+    startTime,
+    ...extra
+})
+
+const spawn = ($, description = 'Add the CSV serializer') => $.agent.spawn({
+    subagentType: 'brigade:commis',
+    description,
+    prompt: 'p'
+})
+
+// A run of a subagent's loop: its first one, or one a message woke.
+const startRun = ($, agentId: string) => $.turn.start({
+    text: 'go on',
+    turnId: 't2',
+    agentId
+})
+
+const endRun = ($, agentId: string) => $.turn.complete({
+    reason: 'answer',
+    answer: '',
+    durationMs: 0,
+    isAborted: false,
+    turnId: 't2',
+    agentId
+})
+
+// The second line of the band, once the refresh is done.
+async function second($, clock) {
+    await clock.settle()
+
+    const ui = await $.ui.mount(BAND)
+    const row = await ui.find({
+        type: 'Text',
+        text: / · /
+    })
+
+    await ui.unmount()
+
+    return row?.text
+}
+
+const CSV = 'commis · Add the CSV serializer'
+
+test('a running commis gives line 2 and the Build stage', async ($, on) => {
+    const { world, clock } = engine(on)
+
+    setPlan(world, 0)
+    await start($)
+    expect(await second($, clock)).toBeUndefined()
+
+    world.agents = [
+        agent('a1', 'Add the CSV serializer', 1)
+    ]
+    expect(await spawn($)).toEqual({
+        model: 'x',
+        agentId: 'a1'
+    })
+
+    expect(await second($, clock)).toBe(CSV)
+    expect(await shown($, clock)).toBe(line(0))
+})
+
+test('several subagents show the latest started, and a run that ends leaves at once', async ($, on) => {
+    const { world, clock } = engine(on)
+
+    await start($)
+    world.agents = [
+        agent('a2', 'Add the PDF serializer', 2),
+        agent('a1', 'Add the CSV serializer', 1)
+    ]
+    await spawn($)
+
+    expect(await second($, clock)).toBe('commis · Add the PDF serializer +1')
+
+    // The list still says it runs when its turn ends.
+    await endRun($, 'a2')
+
+    expect(await second($, clock)).toBe(CSV)
+})
+
+test('a finished subagent that a message wakes shows again, until that run ends', async ($, on) => {
+    const { world, clock } = engine(on)
+
+    await start($)
+    world.agents = [
+        agent('a1', 'Add the CSV serializer', 1)
+    ]
+    await spawn($)
+    await endRun($, 'a1')
+    expect(await second($, clock)).toBeUndefined()
+
+    await startRun($, 'a1')
+    expect(await second($, clock)).toBe(CSV)
+
+    await endRun($, 'a1')
+    expect(await second($, clock)).toBeUndefined()
+})
+
+test('a subagent not listed yet at its spawn shows when its run starts', async ($, on) => {
+    const { world, clock } = engine(on)
+
+    await start($)
+    await spawn($)
+    expect(await second($, clock)).toBeUndefined()
+
+    world.agents = [
+        agent('a1', 'Add the CSV serializer', 1)
+    ]
+    await startRun($, 'a1')
+
+    expect(await second($, clock)).toBe(CSV)
+})
+
+test('a nested background subagent outlives the main turn and leaves once stopped', async ($, on) => {
+    const { world, clock } = engine(on)
+
+    await start($)
+    world.agents = [
+        agent('a1', 'Add the CSV serializer', 1, {
+            parentId: 'a0'
+        })
+    ]
+    await startRun($, 'a1')
+    await endTurn($)
+    expect(await second($, clock)).toBe(CSV)
+
+    // Stopped with no turn.complete heard: the timer reads the list again.
+    world.agents = [
+        agent('a1', 'Add the CSV serializer', 1, {
+            status: 'killed'
+        })
+    ]
+    await clock.advance(10000)
+
+    expect(await second($, clock)).toBeUndefined()
+})
+
+for (const status of ['pending', 'waiting']) {
+    test(`a ${status} subagent gives line 2`, async ($, on) => {
+        const { world, clock } = engine(on)
+
+        world.agents = [
+            agent('a1', 'Add the CSV serializer', 1, {
+                status
+            })
+        ]
+        await start($)
+
+        expect(await second($, clock)).toBe(CSV)
+    })
+}
+
+test('a run that ends before its spawn answers stays off line 2', async ($, on) => {
+    const { world, clock } = engine(on)
+
+    await start($)
+    world.agents = [
+        agent('a1', 'Add the CSV serializer', 1)
+    ]
+    world.spawnDelay = 1000
+    const spawned = spawn($)
+
+    await clock.settle()
+    await endRun($, 'a1')
+    await clock.advance(1000)
+    await spawned
+
+    expect(await second($, clock)).toBeUndefined()
+})
+
+for (const status of ['idle', 'completed', 'failed']) {
+    test(`a ${status} subagent gives no line 2`, async ($, on) => {
+        const { world, clock } = engine(on)
+
+        world.agents = [
+            agent('a1', 'Add the CSV serializer', 1, {
+                status
+            })
+        ]
+        await start($)
+
+        expect(await second($, clock)).toBeUndefined()
+        expect(await shown($, clock)).toBe(line(3))
+    })
+}
+
+test('a subagent of another plugin gives no line 2 and no Build', async ($, on) => {
+    const { world, clock } = engine(on)
+
+    setPlan(world, 0)
+    world.agents = [
+        agent('a1', 'Search', 1, {
+            type: 'Explore'
+        })
+    ]
+    await start($)
+
+    expect(await second($, clock)).toBeUndefined()
+    expect(await shown($, clock)).toBe('Brigade  feat/export-csv   Spec ✓  Plan  Build  Review')
+})
+
+test('a denied spawn keeps its refusal and adds nothing', async ($, on) => {
+    const { world, clock } = engine(on)
+
+    await start($)
+    world.spawned = null
+
+    expect(await spawn($)).toEqual({
+        deny: 'no'
+    })
+    expect(await second($, clock)).toBeUndefined()
+})
+
+test('a failing agent.list gives no band and keeps the spawn and the run', async ($, on) => {
+    const { world, clock } = engine(on)
+
+    await start($)
+    expect(await shown($, clock)).toBe(line(3))
+    world.broken = 'agent.list'
+
+    expect(await spawn($)).toEqual({
+        model: 'x',
+        agentId: 'a1'
+    })
+    expect(await startRun($, 'a1')).toEqual({
+        turnId: 't2'
+    })
+    expect(await endRun($, 'a1')).toEqual({
+        text: ''
+    })
+    expect(await shown($, clock)).toBe('engine')
+})
+
+test('a spawn and the start of a run do not wait for git', async ($, on) => {
+    const { world, clock } = engine(on)
+
+    world.delay = 5000
+    await spawn($)
+    await startRun($, 'a1')
+
+    expect(await shown($, clock)).toBe('engine')
 })

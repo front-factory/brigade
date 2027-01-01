@@ -71,7 +71,7 @@ Goal: show the progress of the current feature in a band above the prompt, and r
       check: `claude plugin test .`, `claude plugin validate .` (its `calls:` list holds no write), `npm test` and `npm run lint` pass.
       model: sonnet
 
-- [ ] 7. Module: line 2 for the running subagents
+- [x] 7. Module: line 2 for the running subagents
       files: `hooks/band.mjs`, `test/band.test.ts`
       test: with the mocks of the existing tests plus `on('agent.spawn', () => ({ model: 'x', agentId: 'a1' }))`: `await $.agent.spawn({ subagentType: 'brigade:commis', description: 'Add the CSV serializer', prompt: 'p' })` shows `commis · Add the CSV serializer` and Build; a second spawn shows the latest with `+1`; `await $.turn.complete({ agentId: 'a1', reason: 'answer', text: '' })` removes that one; a non-brigade type gives no line 2; a spawn answered `{ deny: 'no' }` adds nothing. Fails first: no second line.
       change: a module `Map` of `agentId` to `{ type, description }`, in start order. `on('agent.spawn', ...)`: `const result = await next(e)`; if `result.agentId`, store `e.subagentType` and `e.description`; `await refresh($)`; return `result`; never deny or rewrite. `turn.complete` with `e.agentId` (a subagent's run ended) deletes it before refreshing. On a `turn.complete` without `agentId`, also drop the stored ids that `await $.agent.list()` (entries `{ id, status }`) shows as `completed`, `failed` or `killed`; a test covers it with `on('agent.list', () => ({ value: [...] }))`. `commis` is true when a stored type is `brigade:commis`; pass the entries to `bandLines` as `agents`.
@@ -120,3 +120,4 @@ Headless sessions in a disposable project (one commit before and after, `src/app
 | healthy, before `modules` | 2.1.201 | denied | denied | none: no `hooks module` line, `plugin validate` lists no `modules:` |
 
 - step 2: the old version ran with `--model claude-opus-5-6` added to the plan's command (same prompt), because its default model `claude-opus-4-8[1m]` refused 3 times out of 3 without calling a tool. If wrong: the old-version result has to be run again.
+- step 7: line 2 reads `$.agent.list()` (`type`, `description`, `status` pending, running or waiting, latest `startTime` last) instead of a module `Map`: one source for new, resumed, background and nested runs. Refreshes come from `agent.spawn`, `turn.start` with `agentId` (a woken subagent, or one not listed yet at its spawn) and `turn.complete`; a set of ended ids hides a run the list still calls running, until it starts again. If wrong: a live session shows a missing or stale line 2 and the module goes back to tracking runs itself. Costs accepted: a failing `$.agent.list()` also hides line 1, and a run stopped without `turn.complete` stays shown up to 10 s.
