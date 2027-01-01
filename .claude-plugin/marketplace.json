@@ -1,12 +1,15 @@
 {
     "name": "brigade",
-    "description": "Brigade: Claude Code organized like a kitchen brigade.",
+    "description": "Brigade: planning, TDD, code review and git guardrails for Claude Code.",
     "owner": {"name": "Front Factory"},
     "plugins": [
         {
             "name": "brigade",
+            "displayName": "Brigade: TDD, review and git guardrails",
             "source": "./",
-            "description": "Claude Code, organized like a kitchen brigade: a sous-chef plans, a commis cooks, a chef de partie checks, an aboyeur sends it out."
+            "category": "development",
+            "tags": ["workflow", "tdd", "code-review", "subagents", "git", "worktree", "planning"],
+            "description": "Plan, TDD, code review and git guardrails for Claude Code: specialized subagents write, review and commit, and nothing is pushed without your go."
         }
     ]
 }

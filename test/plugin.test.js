@@ -56,3 +56,20 @@ test('plugin icon is a 1024x1024 PNG under 2 MB', () => {
     assert.equal(icon.readUInt32BE(20), 1024);
     assert.ok(icon.length < 2 * 1024 * 1024);
 });
+
+test('marketplace entry and plugin.json share description and displayName', () => {
+    const entry = marketplace.plugins[0];
+
+    assert.ok(plugin.description);
+    assert.ok(plugin.displayName);
+    assert.equal(entry.description, plugin.description);
+    assert.equal(entry.displayName, plugin.displayName);
+});
+
+test('marketplace entry has a category and tags matching the keywords', () => {
+    const entry = marketplace.plugins[0];
+
+    assert.ok(entry.category);
+    assert.ok(entry.tags?.length);
+    assert.deepEqual(entry.tags, plugin.keywords.filter((keyword) => keyword !== 'claude-code'));
+});

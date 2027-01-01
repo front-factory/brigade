@@ -1,7 +1,8 @@
 {
     "name": "brigade",
+    "displayName": "Brigade: TDD, review and git guardrails",
     "version": "2.0.0",
-    "description": "Claude Code, organized like a kitchen brigade: a sous-chef plans, a commis cooks, a chef de partie checks, an aboyeur sends it out.",
+    "description": "Plan, TDD, code review and git guardrails for Claude Code: specialized subagents write, review and commit, and nothing is pushed without your go.",
     "author": {
         "name": "Front Factory"
     },
@@ -11,7 +12,11 @@
     "keywords": [
         "claude-code",
         "workflow",
+        "tdd",
+        "code-review",
         "subagents",
-        "git"
+        "git",
+        "worktree",
+        "planning"
     ]
 }
