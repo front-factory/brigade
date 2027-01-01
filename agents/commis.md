@@ -1,6 +1,6 @@
 ---
 name: commis
-description: The commis: writes the code of one brief from the sous-chef, test first. Never runs git write commands.
+description: "The commis: writes the code of one brief from the sous-chef, test first. Never runs git write commands."
 model: sonnet
 effort: medium
 tools: Read, Edit, Write, Glob, Grep, Bash

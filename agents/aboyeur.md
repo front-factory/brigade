@@ -1,6 +1,6 @@
 ---
 name: aboyeur
-description: The aboyeur: handles git at the pass (commits, branches, worktrees), once the work is done and the user said go. Never edits code.
+description: "The aboyeur: handles git at the pass (commits, branches, worktrees), once the work is done and the user said go. Never edits code."
 model: haiku
 effort: low
 tools: Bash, Read, Glob, Grep

@@ -1,6 +1,6 @@
 ---
 name: chef-de-partie
-description: The chef de partie: reviews one step of the commis against its brief, then for quality. Read-only.
+description: "The chef de partie: reviews one step of the commis against its brief, then for quality. Read-only."
 model: sonnet
 effort: medium
 tools: Read, Glob, Grep, Bash

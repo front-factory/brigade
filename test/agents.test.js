@@ -87,3 +87,13 @@ test('the aboyeur writes worktree paths literally', () => {
     assert.ok(aboyeur.body.includes('always write its path literally (`git -C <path> ...`)'));
     assert.ok(aboyeur.body.includes('never through a shell variable'));
 });
+
+for (const { meta } of [
+    commis,
+    chef,
+    aboyeur
+]) {
+    test(`the ${meta.name} description is a double-quoted string`, () => {
+        assert.match(meta.description, /^"(?:[^"\\]|\\.)*"$/);
+    });
+}
