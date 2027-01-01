@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file. See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [2.0.1](https://github.com/front-factory/brigade/compare/v2.0.0...v2.0.1) (2027-01-01)
+
+### Bug Fixes
+
+* **plugin:** make the plugin easier to find in listings ([67c3b97](https://github.com/front-factory/brigade/commit/67c3b97b80da0770553822615978450a8744a838))
+
 ## [2.0.0](https://github.com/front-factory/brigade/compare/v1.13.0...v2.0.0) (2027-01-01)
 
 ### ⚠ BREAKING CHANGES
