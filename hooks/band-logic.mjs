@@ -66,6 +66,17 @@ export function pickFeature(features, sessionBranch) {
     };
 }
 
+// The only place with color names: theme keys, so they follow the person's theme.
+export const PALETTE = {
+    brigade: 'warning',
+    done: 'success',
+    roles: {
+        commis: 'planMode',
+        'chef-de-partie': 'merged',
+        aboyeur: 'bashBorder'
+    }
+};
+
 const STAGES = [
     'Spec',
     'Plan',
@@ -73,54 +84,134 @@ const STAGES = [
     'Review'
 ];
 
+const CELLS = 10;
+
 const plain = (text) => ({
-    text,
-    current: false
+    text
+});
+
+const rule = () => ({
+    text: '┃ ',
+    color: PALETTE.brigade
 });
 
 const more = (count) => (count > 0 ? ` +${count}` : '');
 
-function stageLine(branch, others, { current, ticked, total }) {
-    const at = STAGES.indexOf(current);
+const codePoints = (text) => [
+    ...text
+];
 
+const size = (line) => line.reduce((length, part) => length + codePoints(part.text).length, 0);
+
+// The current Build carries its progress; the bar may be left out.
+function currentStage(name, { ticked, total }, bar) {
+    if (name !== 'Build') {
+        return `● ${name}`;
+    }
+
+    const filled = total > 0 ? Math.floor((ticked * CELLS) / total) : 0;
+    const cells = bar ? ` ${'█'.repeat(filled)}${'░'.repeat(CELLS - filled)}` : '';
+
+    return `● ${name}${bar ? ' ' : ''}${cells} ${ticked}/${total}`;
+}
+
+function stagePart(name, index, progress, bar) {
+    const at = STAGES.indexOf(progress.current);
+
+    if (index < at) {
+        return {
+            text: `✓ ${name}`,
+            color: PALETTE.done
+        };
+    }
+
+    if (index > at) {
+        return {
+            text: `○ ${name}`,
+            dim: true
+        };
+    }
+
+    return {
+        text: currentStage(name, progress, bar),
+        color: PALETTE.brigade,
+        bold: true
+    };
+}
+
+function stageLine(branch, others, progress, bar) {
     return [
-        plain(`Brigade  ${branch}${more(others)}   `),
+        rule(),
+        {
+            text: 'Brigade',
+            color: PALETTE.brigade,
+            bold: true
+        },
+        plain('  '),
+        plain(`${branch}${more(others)}`),
+        plain('     '),
         ...STAGES.flatMap((name, index) => {
-            const count = name === 'Build' && index === at ? ` ${ticked}/${total}` : '';
-            const done = index < at ? ' ✓' : '';
-
-            const part = {
-                text: `${name}${count}${done}`,
-                current: index === at
-            };
+            const part = stagePart(name, index, progress, bar);
 
             return index === 0
                 ? [
                     part
                 ]
                 : [
-                    plain('  '),
+                    plain('   '),
                     part
                 ];
         })
     ];
 }
 
-const codePoints = (text) => [
-    ...text
-];
+// Too wide: the bar goes first, then the end of the branch name.
+function fitStageLine({ branch, others, stage }, width) {
+    const full = stageLine(branch, others, stage, true);
+
+    if (size(full) <= width) {
+        return full;
+    }
+
+    const bare = stageLine(branch, others, stage, false);
+    const over = size(bare) - width;
+
+    if (over <= 0) {
+        return bare;
+    }
+
+    const name = codePoints(branch);
+    const short = `${name.slice(0, Math.max(name.length - over - 1, 0)).join('')}…`;
+
+    return stageLine(short, others, stage, false);
+}
+
+function agentLine({ type, description }, others) {
+    const role = type.slice('brigade:'.length);
+    const task = description.replace(/\s+/g, ' ').trim();
+
+    return [
+        rule(),
+        {
+            text: role,
+            color: PALETTE.roles[role]
+        },
+        plain(' '.repeat(Math.max(9 - role.length, 2))),
+        plain(`${task}${more(others)}`)
+    ];
+}
 
 // Widths are in code points; a cut line gives up its last one to the ellipsis.
 function truncate(line, width) {
-    if (line.reduce((length, part) => length + codePoints(part.text).length, 0) <= width) {
+    if (size(line) <= width) {
         return line;
     }
 
     const kept = [];
     let room = width - 1;
 
-    for (const { text, current } of line) {
-        const visible = codePoints(text).slice(0, room);
+    for (const part of line) {
+        const visible = codePoints(part.text).slice(0, room);
 
         if (visible.length === 0) {
             break;
@@ -128,8 +219,8 @@ function truncate(line, width) {
 
         room -= visible.length;
         kept.push({
-            text: visible.join(''),
-            current
+            ...part,
+            text: visible.join('')
         });
     }
 
@@ -146,18 +237,16 @@ export function bandLines({ branch, others, stage, agents }, width) {
     }
 
     const lines = [
-        stageLine(branch, others, stage)
+        fitStageLine({
+            branch,
+            others,
+            stage
+        }, width)
     ];
     const brigade = agents.filter((agent) => agent.type.startsWith('brigade:'));
 
     if (brigade.length > 0) {
-        const { type, description } = brigade.at(-1);
-        const role = type.slice('brigade:'.length);
-        const task = description.replace(/\s+/g, ' ').trim();
-
-        lines.push([
-            plain(`${role} · ${task}${more(brigade.length - 1)}`)
-        ]);
+        lines.push(agentLine(brigade.at(-1), brigade.length - 1));
     }
 
     return lines.map((line) => truncate(line, width));

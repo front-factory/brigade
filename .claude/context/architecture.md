@@ -20,7 +20,7 @@ Layout:
   - `git-guard.mjs`: PreToolUse on Bash, allows, asks or denies git commands.
   - `edit-guard.mjs`: PreToolUse on Edit, Write, MultiEdit and NotebookEdit, keeps the main session out of the code.
   - `band.mjs`: hooks module of the band, reads through the engine API and draws.
-  - `band-logic.mjs`: pure logic of the band (stage, feature choice, lines of text).
+  - `band-logic.mjs`: pure logic of the band (stage, feature choice, lines of text, palette).
 - `test/`: `node:test` suites, and one plugin test:
   - `agents.test.js`: agent frontmatter and key phrases.
   - `band-logic.test.js`: the band's logic.

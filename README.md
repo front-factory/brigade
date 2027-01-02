@@ -73,9 +73,12 @@ Hooks:
 Band, above the prompt, the progress of the current feature:
 
 ```
-Brigade  feat/export-csv   Spec ✓  Plan ✓  Build 3/7  Review
-commis · Add the CSV serializer
+┃ Brigade  feat/export-csv     ✓ Spec   ✓ Plan   ● Build  ██████░░░░ 2/3   ○ Review
+┃ commis   Add the CSV serializer
 ```
+
+- `✓` marks a done stage, `●` the current one, `○` a coming one. While Build is current, a 10-cell bar and ticked/total show the plan's progress. Colors follow your theme.
+- In a narrow terminal the bar goes first, then the branch name is shortened, then the line is cut.
 
 - It shows when a branch checked out in a worktree of the repository has a feature folder with `spec.md`. The session's branch comes first, then the latest change; `+N` counts the other features.
 - The second line appears only while a Brigade subagent runs: its role and task, the latest started, with `+N` for the others.

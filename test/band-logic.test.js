@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import {
+    PALETTE,
     bandLines,
     folderName,
     pickFeature,
@@ -262,29 +263,68 @@ const input = (overrides) => ({
 
 const joined = (lines) => lines.map((line) => line.map((part) => part.text).join(''));
 
-const currents = (lines) => lines.flat().filter((part) => part.current).map((part) => part.text);
+// The current stage is the only bold segment besides the name.
+const currents = (lines) => lines.flat()
+    .filter((part) => part.bold && part.text !== 'Brigade')
+    .map((part) => part.text);
+
+const segment = (lines, text) => lines.flat().find((part) => part.text === text);
+
+const HEAD = '┃ Brigade  feat/export-csv     ';
+const LINE = `${HEAD}✓ Spec   ✓ Plan   ● Build  ████░░░░░░ 3/7   ○ Review`;
+const TASK = '┃ commis   Add the CSV serializer';
+
+const build = (ticked, total) => ({
+    current: 'Build',
+    ticked,
+    total
+});
+
+test('PALETTE names the theme colors', () => {
+    assert.deepEqual(PALETTE, {
+        brigade: 'warning',
+        done: 'success',
+        roles: {
+            commis: 'planMode',
+            'chef-de-partie': 'merged',
+            aboyeur: 'bashBorder'
+        }
+    });
+});
+
+test('bandLines draws the example of the spec', () => {
+    assert.deepEqual(joined(bandLines(input({
+        stage: build(2, 3),
+        agents: [
+            SERIALIZER
+        ]
+    }), 100)), [
+        `${HEAD}✓ Spec   ✓ Plan   ● Build  ██████░░░░ 2/3   ○ Review`,
+        TASK
+    ]);
+});
 
 test('bandLines draws line 1 for each stage, marking only the current one', () => {
     const cases = [
         [
             'Spec',
-            'Spec',
-            'Spec  Plan  Build  Review'
+            '● Spec',
+            '● Spec   ○ Plan   ○ Build   ○ Review'
         ],
         [
             'Plan',
-            'Plan',
-            'Spec ✓  Plan  Build  Review'
+            '● Plan',
+            '✓ Spec   ● Plan   ○ Build   ○ Review'
         ],
         [
             'Build',
-            'Build 3/7',
-            'Spec ✓  Plan ✓  Build 3/7  Review'
+            '● Build  ████░░░░░░ 3/7',
+            '✓ Spec   ✓ Plan   ● Build  ████░░░░░░ 3/7   ○ Review'
         ],
         [
             'Review',
-            'Review',
-            'Spec ✓  Plan ✓  Build ✓  Review'
+            '● Review',
+            '✓ Spec   ✓ Plan   ✓ Build   ● Review'
         ]
     ];
 
@@ -299,10 +339,10 @@ test('bandLines draws line 1 for each stage, marking only the current one', () =
                 ticked: 3,
                 total: 7
             }
-        }), 80);
+        }), 100);
 
         assert.deepEqual(joined(lines), [
-            `Brigade  feat/export-csv   ${stages}`
+            `${HEAD}${stages}`
         ]);
 
         assert.deepEqual(currents(lines), [
@@ -311,23 +351,98 @@ test('bandLines draws line 1 for each stage, marking only the current one', () =
     }
 });
 
-test('bandLines counts the other features after the branch', () => {
-    assert.deepEqual(joined(bandLines(input({
-        others: 2
-    }), 80)), [
-        'Brigade  feat/export-csv +2   Spec ✓  Plan ✓  Build 3/7  Review'
+test('bandLines styles the name and the done, current and coming stages', () => {
+    const lines = bandLines(input({
+        stage: {
+            current: 'Plan',
+            ticked: 0,
+            total: 7
+        }
+    }), 100);
+
+    assert.deepEqual(segment(lines, '┃ '), {
+        text: '┃ ',
+        color: 'warning'
+    });
+
+    assert.deepEqual(segment(lines, 'Brigade'), {
+        text: 'Brigade',
+        color: 'warning',
+        bold: true
+    });
+
+    assert.deepEqual(segment(lines, '✓ Spec'), {
+        text: '✓ Spec',
+        color: 'success'
+    });
+
+    assert.deepEqual(segment(lines, '● Plan'), {
+        text: '● Plan',
+        color: 'warning',
+        bold: true
+    });
+
+    assert.deepEqual(segment(lines, '○ Build'), {
+        text: '○ Build',
+        dim: true
+    });
+});
+
+test('bandLines fills the bar cells rounded down', () => {
+    assert.deepEqual(currents(bandLines(input({
+        stage: build(0, 3)
+    }), 100)), [
+        '● Build  ░░░░░░░░░░ 0/3'
     ]);
 });
 
-test('bandLines shows the role and task of a brigade subagent on line 2', () => {
+test('bandLines counts the other features after the branch', () => {
     assert.deepEqual(joined(bandLines(input({
-        agents: [
-            SERIALIZER
-        ]
-    }), 80)), [
-        'Brigade  feat/export-csv   Spec ✓  Plan ✓  Build 3/7  Review',
-        'commis · Add the CSV serializer'
+        others: 2
+    }), 100)), [
+        '┃ Brigade  feat/export-csv +2     ✓ Spec   ✓ Plan   ● Build  ████░░░░░░ 3/7   ○ Review'
     ]);
+});
+
+test('bandLines shows the role of a brigade subagent in its color, then its task', () => {
+    const cases = [
+        [
+            'commis',
+            'planMode',
+            '┃ commis   Taste'
+        ],
+        [
+            'chef-de-partie',
+            'merged',
+            '┃ chef-de-partie  Taste'
+        ],
+        [
+            'aboyeur',
+            'bashBorder',
+            '┃ aboyeur  Taste'
+        ]
+    ];
+
+    for (const [
+        role,
+        color,
+        expected
+    ] of cases) {
+        const lines = bandLines(input({
+            agents: [
+                {
+                    type: `brigade:${role}`,
+                    description: 'Taste'
+                }
+            ]
+        }), 100);
+
+        assert.equal(joined(lines)[1], expected);
+        assert.deepEqual(segment(lines, role), {
+            text: role,
+            color
+        });
+    }
 });
 
 test('bandLines takes the latest brigade subagent and counts the other brigade ones', () => {
@@ -349,7 +464,7 @@ test('bandLines takes the latest brigade subagent and counts the other brigade o
     });
     const before = structuredClone(data);
 
-    assert.equal(joined(bandLines(data, 80))[1], 'plongeur · Run the tests +1');
+    assert.equal(joined(bandLines(data, 100))[1], '┃ plongeur  Run the tests +1');
     assert.deepEqual(data, before);
 });
 
@@ -361,8 +476,8 @@ test('bandLines keeps one line with no brigade subagent', () => {
                 description: 'Look around'
             }
         ]
-    }), 80)), [
-        'Brigade  feat/export-csv   Spec ✓  Plan ✓  Build 3/7  Review'
+    }), 100)), [
+        LINE
     ]);
 });
 
@@ -374,7 +489,49 @@ test('bandLines gives one line for a description with line breaks', () => {
                 description: 'Add the\r\nCSV\nserializer\n'
             }
         ]
-    }), 80))[1], 'commis · Add the CSV serializer');
+    }), 100))[1], TASK);
+});
+
+test('bandLines drops the bar, then shortens the branch, as the width shrinks', () => {
+    const cases = [
+        [
+            83,
+            LINE
+        ],
+        [
+            82,
+            `${HEAD}✓ Spec   ✓ Plan   ● Build 3/7   ○ Review`
+        ],
+        [
+            71,
+            `${HEAD}✓ Spec   ✓ Plan   ● Build 3/7   ○ Review`
+        ],
+        [
+            60,
+            '┃ Brigade  fea…     ✓ Spec   ✓ Plan   ● Build 3/7   ○ Review'
+        ],
+        [
+            57,
+            '┃ Brigade  …     ✓ Spec   ✓ Plan   ● Build 3/7   ○ Review'
+        ]
+    ];
+
+    for (const [
+        width,
+        expected
+    ] of cases) {
+        assert.deepEqual(joined(bandLines(input(), width)), [
+            expected
+        ]);
+    }
+});
+
+test('bandLines keeps the other features count when it shortens the branch', () => {
+    assert.deepEqual(joined(bandLines(input({
+        others: 2
+    }), 63)), [
+        '┃ Brigade  fea… +2     ✓ Spec   ✓ Plan   ● Build 3/7   ○ Review'
+    ]);
 });
 
 test('bandLines truncates every line to the width', () => {
@@ -382,15 +539,15 @@ test('bandLines truncates every line to the width', () => {
         [
             30,
             [
-                'Brigade  feat/export-csv   Sp…',
-                'commis · Add the CSV serializ…'
+                '┃ Brigade  …     ✓ Spec   ✓ P…',
+                '┃ commis   Add the CSV serial…'
             ]
         ],
         [
             10,
             [
-                'Brigade  …',
-                'commis · …'
+                '┃ Brigade…',
+                '┃ commis …'
             ]
         ],
         [
@@ -423,11 +580,12 @@ test('bandLines keeps a line that fits the width exactly', () => {
         agents: [
             SERIALIZER
         ]
-    }), 31))[1], 'commis · Add the CSV serializer');
+    }), 33))[1], TASK);
 });
 
 test('bandLines counts code points, not UTF-16 units', () => {
     const data = input({
+        branch: '🍳🍳🍳🍳',
         agents: [
             {
                 type: 'brigade:commis',
@@ -436,28 +594,33 @@ test('bandLines counts code points, not UTF-16 units', () => {
         ]
     });
 
-    assert.equal(joined(bandLines(data, 13))[1], 'commis · 🍳🍳🍳🍳');
-    assert.equal(joined(bandLines(data, 11))[1], 'commis · 🍳…');
+    assert.equal(joined(bandLines(data, 15))[1], '┃ commis   🍳🍳🍳🍳');
+    assert.equal(joined(bandLines(data, 13))[1], '┃ commis   🍳…');
+    assert.equal(
+        joined(bandLines(data, 58))[0],
+        '┃ Brigade  🍳…     ✓ Spec   ✓ Plan   ● Build 3/7   ○ Review'
+    );
 });
 
-test('bandLines keeps the mark on the visible part of the current stage', () => {
-    const lines = bandLines(input(), 49);
+test('bandLines keeps the style on the visible part of the current stage', () => {
+    const lines = bandLines(input(), 41);
 
     assert.deepEqual(joined(lines), [
-        'Brigade  feat/export-csv   Spec ✓  Plan ✓  Build…'
+        '┃ Brigade  …     ✓ Spec   ✓ Plan   ● Bui…'
     ]);
 
     assert.deepEqual(currents(lines), [
-        'Build'
+        '● Bui'
     ]);
 });
 
-test('bandLines marks nothing when the cut falls just before the current stage', () => {
-    const lines = bandLines(input(), 44);
+test('bandLines leaves no empty segment when the cut falls just before the current stage', () => {
+    const lines = bandLines(input(), 36);
 
     assert.deepEqual(joined(lines), [
-        'Brigade  feat/export-csv   Spec ✓  Plan ✓  …'
+        '┃ Brigade  …     ✓ Spec   ✓ Plan   …'
     ]);
 
+    assert.equal(lines[0].every((part) => part.text !== ''), true);
     assert.deepEqual(currents(lines), []);
 });

@@ -210,9 +210,10 @@ export function register(on) {
             flexDirection: 'column'
         }, ...bandLines(state, e.props.bodyColumns).map((line) => h(Text, {
             wrap: 'truncate-end'
-        }, ...line.map(({ text, current }) => h(Text, {
-            bold: current,
-            inverse: current
+        }, ...line.map(({ text, color, bold, dim }) => h(Text, {
+            color,
+            bold,
+            dimColor: dim
         }, text)))));
     });
 }

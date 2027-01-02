@@ -6,7 +6,7 @@ const BAND = {
     component: 'AbovePrompt',
     props: {
         hasSurvey: false,
-        bodyColumns: 80
+        bodyColumns: 100
     }
 } as const
 
@@ -20,7 +20,16 @@ const plan = (ticked: number) => Array.from({
     length: 7
 }, (_, i) => `- [${i < ticked ? 'x' : ' '}] ${i + 1}. Step`).join('\n')
 
-const line = (ticked: number) => `Brigade  feat/export-csv   Spec ✓  Plan ✓  Build ${ticked}/7  Review`
+const HEAD = '┃ Brigade  feat/export-csv     '
+
+// Filled cells of the bar for 0 to 7 ticked steps.
+const CELLS = [0, 1, 2, 4, 5, 7, 8, 10]
+
+const line = (ticked: number) => {
+    const bar = '█'.repeat(CELLS[ticked]) + '░'.repeat(10 - CELLS[ticked])
+
+    return `${HEAD}✓ Spec   ✓ Plan   ● Build  ${bar} ${ticked}/7   ○ Review`
+}
 
 // The world beneath the plugin: a test changes `world` to change what is on disk.
 function engine(on) {
@@ -188,7 +197,7 @@ test('a feature of a sibling worktree shows while the session is on another bran
     expect(await shown($, clock)).toBe(line(3))
 })
 
-test('the current stage is bold and inverse', async ($, on) => {
+test('the current stage is amber and bold, done ones green, coming ones dim', async ($, on) => {
     const { clock } = engine(on)
 
     await start($)
@@ -197,17 +206,23 @@ test('the current stage is bold and inverse', async ($, on) => {
     const ui = await $.ui.mount(BAND)
     const current = await ui.find({
         type: 'Text',
-        text: /^Build/
+        text: /^● Build/
     })
     const done = await ui.find({
         type: 'Text',
-        text: /^Plan/
+        text: /^✓ Plan/
+    })
+    const coming = await ui.find({
+        type: 'Text',
+        text: /^○ Review/
     })
 
+    expect(current?.props.color).toBe('warning')
     expect(current?.props.bold).toBe(true)
-    expect(current?.props.inverse).toBe(true)
+    expect(current?.props.inverse).toBeFalsy()
+    expect(done?.props.color).toBe('success')
     expect(done?.props.bold).toBeFalsy()
-    expect(done?.props.inverse).toBeFalsy()
+    expect(coming?.props.dimColor).toBe(true)
     await ui.unmount()
 })
 
@@ -398,7 +413,7 @@ async function second($, clock) {
     const ui = await $.ui.mount(BAND)
     const row = await ui.find({
         type: 'Text',
-        text: / · /
+        text: /commis/
     })
 
     await ui.unmount()
@@ -406,7 +421,7 @@ async function second($, clock) {
     return row?.text
 }
 
-const CSV = 'commis · Add the CSV serializer'
+const CSV = '┃ commis   Add the CSV serializer'
 
 test('a running commis gives line 2 and the Build stage', async ($, on) => {
     const { world, clock } = engine(on)
@@ -437,7 +452,7 @@ test('several subagents show the latest started, and a run that ends leaves at o
     ]
     await spawn($)
 
-    expect(await second($, clock)).toBe('commis · Add the PDF serializer +1')
+    expect(await second($, clock)).toBe('┃ commis   Add the PDF serializer +1')
 
     // The list still says it runs when its turn ends.
     await endRun($, 'a2')
@@ -563,7 +578,7 @@ test('a subagent of another plugin gives no line 2 and no Build', async ($, on) 
     await start($)
 
     expect(await second($, clock)).toBeUndefined()
-    expect(await shown($, clock)).toBe('Brigade  feat/export-csv   Spec ✓  Plan  Build  Review')
+    expect(await shown($, clock)).toBe(`${HEAD}✓ Spec   ● Plan   ○ Build   ○ Review`)
 })
 
 test('a denied spawn keeps its refusal and adds nothing', async ($, on) => {
