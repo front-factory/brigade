@@ -47,13 +47,20 @@ export function worktrees(porcelain) {
     });
 }
 
+// The engine refuses a whole drawing for one control character in a text.
+export function oneLine(text) {
+    return text.replace(/(?!\s)\p{Cc}/gu, '').replace(/\s+/g, ' ').trim();
+}
+
+const firstMatch = (pattern, text) => oneLine(pattern.exec(text)?.[1] ?? '') || null;
+
 // The first unticked step, at column zero like STEP.
 export function nextStep(plan) {
-    return /^- \[ \] +(\S.*)$/m.exec(plan ?? '')?.[1].trimEnd() ?? null;
+    return firstMatch(/^- \[ \] +(\S.*)$/m, plan ?? '');
 }
 
 export function title(spec) {
-    return /^# +(\S.*)$/m.exec(spec)?.[1].trimEnd() ?? null;
+    return firstMatch(/^# +(\S.*)$/m, spec);
 }
 
 // Every step of the plan, by its title without the number.
@@ -62,7 +69,7 @@ export function planSteps(plan) {
         ...(plan ?? '').matchAll(STEP)
     ].map((step) => ({
         done: step[1] === 'x',
-        title: step[2].replace(/\s+/g, ' ').trim().replace(/^\d+\. /, '')
+        title: oneLine(step[2]).replace(/^\d+\. /, '')
     }));
 }
 
@@ -230,7 +237,7 @@ function fitStageLine({ branch, others, stage }, width) {
 
 function agentLine({ type, description }, others) {
     const role = type.slice('brigade:'.length);
-    const task = description.replace(/\s+/g, ' ').trim();
+    const task = oneLine(description);
 
     return [
         rule(),

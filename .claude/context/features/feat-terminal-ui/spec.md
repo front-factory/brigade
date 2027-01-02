@@ -2,7 +2,7 @@
 
 ## Goal
 
-Show the progress of the current feature in the Claude Code terminal, in a side pane and a band with a recognizable Brigade look, and replace the staged README demo with a recording of the real terminal.
+Show the progress of the current feature in the Claude Code terminal, in a side pane and a band with a recognizable Brigade look.
 
 ## Context
 
@@ -96,7 +96,7 @@ Show the progress of the current feature in the Claude Code terminal, in a side 
 - While the pane is drawn, the band is one compact line, `Brigade  Build 1/3  commis` (stage, and the latest running role if any). When the pane is closed, waiting or hidden behind another pane's tab, the band is as above.
 - Interface text is in English.
 - Read-only: it never writes a file, runs a git write command, blocks a tool call or calls a model. A redraw reads no file and runs no git: it uses the state already kept.
-- Any error or missing data: the engine's own drawing, and the session and the guards go on.
+- A failed read (git or file error) keeps what was last drawn, and the next refresh corrects it; only a successful read without a feature removes the band and stops the timer. With nothing read yet, or on a drawing error: the engine's own drawing. The session and the guards go on.
 
 ## Out of scope
 
@@ -106,6 +106,7 @@ Show the progress of the current feature in the Claude Code terminal, in a side 
 - An option to hide the band (Claude Code can already collapse it).
 - Changes to the guards' rules.
 - The npm audit findings of the existing dependencies.
+- A new recording for the README: the current docs/demo.gif is kept.
 
 ## Success criteria
 
@@ -116,5 +117,4 @@ Show the progress of the current feature in the Claude Code terminal, in a side 
 - In a live session the card, the spinner word and the agent mark show as described, the engine's rows keep all their information, and everything is legible in one dark and one light theme.
 - In a live session with a deliberately broken module, the git guard and the edit guard still deny what they deny today.
 - Before release, hooks/hooks.json with `modules` is checked on a Claude Code version that predates `modules`: the guards still work there. Otherwise the band is not released.
-- docs/demo.gif is a recording of a real session with the pane and the band, only sped up and cut; its alt text in README.md matches. The recording tool is installed only with the user's agreement.
 - README.md, .claude/context/architecture.md and the outdated line of .claude/context/decisions.md describe the band and the terminal design; README.md and architecture.md also describe the pane and `/brigade-board`.

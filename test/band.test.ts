@@ -43,6 +43,7 @@ function engine(on) {
         broken: null as string | null,
         brokenPath: null as string | null,
         exitCode: 0,
+        porcelain: PORCELAIN,
         delay: 0,
         runs: 0,
         reads: 0,
@@ -83,7 +84,7 @@ function engine(on) {
         return {
             value: {
                 exitCode: world.exitCode,
-                stdout: e.argv.includes('worktree') ? PORCELAIN : 'develop\n',
+                stdout: e.argv.includes('worktree') ? world.porcelain : 'develop\n',
                 stderr: '',
                 isStdoutTruncated: false,
                 isStderrTruncated: false
@@ -295,7 +296,7 @@ test('the band yields to a survey', async ($, on) => {
 })
 
 for (const event of ['process.run', 'fs.read']) {
-    test(`a failing ${event} gives no band and keeps the turn's result`, async ($, on) => {
+    test(`a failing ${event} keeps the band and the turn's result`, async ($, on) => {
         const { world, clock } = engine(on)
 
         await start($)
@@ -306,9 +307,69 @@ for (const event of ['process.run', 'fs.read']) {
             text: ''
         })
 
+        expect(await shown($, clock)).toBe(line(3))
+    })
+
+    test(`a tick with a failing ${event} keeps the band, and the next one updates it`, async ($, on) => {
+        const { world, clock } = engine(on)
+
+        await start($)
+        expect(await shown($, clock)).toBe(line(3))
+
+        world.broken = event
+        setPlan(world, 5)
+        await clock.advance(10000)
+        expect(await shown($, clock)).toBe(line(3))
+
+        world.broken = null
+        await clock.advance(10000)
+        expect(await shown($, clock)).toBe(line(5))
+    })
+
+    test(`a first read with a failing ${event} gives no band and no timer`, async ($, on) => {
+        const { world, clock } = engine(on)
+
+        world.broken = event
+        await start($)
         expect(await shown($, clock)).toBe('engine')
+
+        const before = world.runs
+        await clock.advance(60000)
+        expect(world.runs).toBe(before)
     })
 }
+
+test('a failed refresh does not discard an older one still reading', async ($, on) => {
+    const { world, clock } = engine(on)
+
+    world.delay = 3000
+    await start($)
+    await clock.settle()
+    world.delay = 0
+    world.exitCode = 128
+    await endTurn($)
+    await clock.settle()
+
+    world.exitCode = 0
+    await clock.advance(3000)
+    await clock.advance(3000)
+
+    expect(await shown($, clock)).toBe(line(3))
+})
+
+test('a control character in the branch name is not drawn', async ($, on) => {
+    const { world, clock } = engine(on)
+    const folder = '/repo-csv/.claude/context/features/feat-export-csv\u009b'
+
+    world.porcelain = PORCELAIN.replace('feat/export-csv', 'feat/export-csv\u009b')
+    world.files = {
+        [`${folder}/spec.md`]: '# Spec',
+        [`${folder}/plan.md`]: plan(3)
+    }
+    await start($)
+
+    expect(await shown($, clock)).toBe(line(3))
+})
 
 test('the end of a turn redraws a changed plan', async ($, on) => {
     const { world, clock } = engine(on)
@@ -638,7 +699,7 @@ test('a denied spawn keeps its refusal and adds nothing', async ($, on) => {
     expect(await second($, clock)).toBeUndefined()
 })
 
-test('a failing agent.list gives no band and keeps the spawn and the run', async ($, on) => {
+test('a failing agent.list keeps the band, the spawn and the run', async ($, on) => {
     const { world, clock } = engine(on)
 
     await start($)
@@ -655,7 +716,7 @@ test('a failing agent.list gives no band and keeps the spawn and the run', async
     expect(await endRun($, 'a1')).toEqual({
         text: ''
     })
-    expect(await shown($, clock)).toBe('engine')
+    expect(await shown($, clock)).toBe(line(3))
 })
 
 test('a spawn and the start of a run do not wait for git', async ($, on) => {
@@ -914,8 +975,8 @@ test('mounting and redrawing read nothing and run no git', async ($, on) => {
 
     const before = world.runs
 
-    // A read would now fail and change what is drawn.
-    world.broken = 'fs.read'
+    // A read would now change what is drawn.
+    world.files = {}
 
     for (let draw = 0; draw < 2; draw += 1) {
         expect(await cardTexts($)).toEqual(CARD)

@@ -5,8 +5,8 @@
 // It runs with no Node and no DOM, and import() is refused.
 
 import {
-    BOARD, PALETTE, bandLines, compactLine, fileText, folderName, nextStep, paneLines, pickFeature, spinnerWord, stage,
-    title, welcomeLines, worktrees
+    BOARD, PALETTE, bandLines, compactLine, fileText, folderName, nextStep, oneLine, paneLines, pickFeature, spinnerWord,
+    stage, title, welcomeLines, worktrees
 } from './band-logic.mjs';
 
 // The band's data, or null for no band.
@@ -119,7 +119,7 @@ async function readBand($) {
 
     if (!picked) {
         return {
-            branch: sessionBranch,
+            branch: oneLine(sessionBranch),
             stage: null,
             agents: []
         };
@@ -132,7 +132,7 @@ async function readBand($) {
     const agents = await runningAgents($);
 
     return {
-        branch,
+        branch: oneLine(branch),
         others: picked.others,
         title: title(spec),
         next: nextStep(plan),
@@ -151,12 +151,13 @@ async function readBand($) {
 // Never rejects: the hooks do not await it.
 async function refresh($) {
     const id = ++started;
-    let read = null;
+    let read;
 
     try {
         read = await readBand($);
     } catch {
-        // Any error: no band.
+        // The last good state stays, and a running timer reads again.
+        return;
     }
 
     if (id < applied) {
@@ -167,7 +168,7 @@ async function refresh($) {
     state = read;
 
     try {
-        if (state?.stage) {
+        if (state.stage) {
             timer ??= $.clock.every(10000, () => refresh($));
         } else {
             timer?.cancel();
@@ -176,8 +177,7 @@ async function refresh($) {
 
         $.ui.invalidate('ui.render');
 
-        // A failed read says nothing about the feature.
-        if (read && !read.stage && !asked) {
+        if (!read.stage && !asked) {
             await $.ui.close({
                 id: PANE.id
             });

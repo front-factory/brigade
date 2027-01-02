@@ -121,7 +121,7 @@ Your theme, messages, tool results, status line and permission dialogs, and the 
 ╰──────────────────────────────────╯
 ```
 
-The band, the card, the spinner word and the mark may be absent: older Claude Code versions do not draw them, and for installed plugins they seem to depend on a gradual rollout on Anthropic's side (an observation, not a confirmed fact). The guards do not depend on them.
+The band, the side pane, `/brigade-board`, the card, the spinner word and the mark may be absent: older Claude Code versions do not draw them, and for installed plugins they seem to depend on a gradual rollout on Anthropic's side (an observation, not a confirmed fact). The guards do not depend on them.
 
 Project files:
 

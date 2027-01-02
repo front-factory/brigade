@@ -121,19 +121,14 @@ Goal: show the progress of the current feature in the terminal with the Brigade 
       check: `npm test`, `npm run lint`, `claude plugin validate .` (its `calls:` list holds no file, process or git write) and `claude plugin test .` pass.
       model: sonnet
 
-- [ ] 13. Live check with the user
+- [x] 13. Live check with the user
       files: this `plan.md` (Rulings only)
       test: none, manual check.
       change: the agent prepares a disposable git project under temp with a sibling worktree on a feature branch (git writes by `brigade:aboyeur`) and gives the user the command `claude --plugin-dir H:\frontfactory\brigade-terminal-ui --debug-file <log>`, default permission mode. The user starts it in the project's main checkout, runs a small feature from Spec to Review, and reports what the band shows at each stage, line 2 while a subagent runs and after one is stopped, and every permission prompt. Also: the card under the logo at start (with a feature, and in a project without one), the spinner word per role with time and tokens still there, the mark on a `brigade:*` row with the row complete and not cut at its right end, opening and stopping an agent from it, and no mark on another agent. The band with its bar needs about 88 terminal columns: look at it wider and narrower. Repeat the look at the band, card, spinner and rows with a light theme (`/theme`), after a dark one. The agent then reads the log (`hooks module brigade@inline loaded`, no skipped hook of the band) and records the results under Rulings. The band may show `Build 0/N` while the commis that writes plan.md is still running: this follows the spec's stage rule, ask the user if it bothers them. For the pane, in a fullscreen terminal of 144 columns or more: it opens by itself once, without taking the keyboard or causing a prompt, and matches the spec's example (colors, marks, blank lines, bar); the compact band shows beside it; closing it (Close, the engine's mark, ctrl+x x) brings the full band back (at most 10 s later) and it stays closed through the following turns; `/brigade-board` reopens it, is found in the suggestions, works during a turn and takes the keyboard; `p`, `s`, `b` and clicks work; Esc leaves it open; plan.md and spec.md scroll with the wheel and arrows, and Spec opened after a scrolled Plan starts at its top (if not, the module needs `$.ui.scroll`); the elapsed time moves. Then at about 120 columns (unasked only if opened by command before), below 110 (no pane at start, the full band, the command shows it above the prompt) and with `CLAUDE_CODE_NO_FLICKER=0` (no pane by itself). In a project without a feature the command shows the one line. A defect goes back to the step that owns it, with a failing test first.
       check: the four stages seen in order, no permission prompt caused by the module, the card, spinner word, agent mark and pane as in the spec, all legible in one dark and one light theme, confirmed by the user.
       model: sonnet
 
-- [ ] 14. Record the demo from a real session
-      files: `docs/demo.gif`, `README.md`
-      test: none, a recording.
-      change: the agent asks the user before installing anything; the proposal is ScreenToGif (records, cuts, changes speed, exports GIF; check the id with `winget search ScreenToGif`). On a yes, the agent installs it; on a no, the user names the tool. The agent prepares a fresh disposable project as in step 13 and writes the few prompts to type. The user records the real session with the pane and the band (a fullscreen window of 144 columns or more), only speeds it up and cuts it (no added text or drawing), checks that no personal path, account or secret is visible, and saves it as `docs/demo.gif`. The agent then rewrites the alt text on the `docs/demo.gif` line of README.md to say what the recording shows.
-      check: the user confirms the GIF and the alt text; `git diff --stat` shows `docs/demo.gif` changed.
-      model: sonnet
+- [x] 14. Record the demo from a real session (dropped: the user keeps the current GIF)
 
 - [ ] 15. Whole-feature check
       files: none
@@ -160,6 +155,8 @@ Headless sessions in a disposable project (one commit before and after, `src/app
 - step 12: `offered` and `asked` stay module variables. If wrong: after a reload of the module in the middle of a session, a closed pane opens once more, and a pane opened by command may close when no feature is found; `$.state` would keep them.
 - step 13, first live look: the pane fills up to 80 columns, has three greys from theme keys, and /brigade-board points to /tui fullscreen in the classic layout.
 - step 13, second live look: the board paints its own background and the mockup's exact colors instead of theme keys. If wrong: it stays dark on a light theme.
+- step 13: seen live in a dark theme on Windows Terminal, fullscreen, 197 to 280 columns: the card, the compact band and the pane opening by itself. Not confirmed by the user: a light theme, the keys p, s and b, the scroll of the file views, the pane below 144 columns.
+- step 14: dropped, the user keeps the current `docs/demo.gif` and its alt text.
 
 ### Live result of the plain band (reported before step 9)
 

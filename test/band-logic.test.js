@@ -669,6 +669,34 @@ test('title is the first level one heading', () => {
     assert.equal(title('## Goal\n#tag\n'), null);
 });
 
+// What the engine refuses in a drawing: ESC, BEL and U+009B; the tab is a space.
+const DIRTY = 'Wire\t\u001b the\u0007 \u009bexport\u001b';
+
+test('the texts of the drawing carry no control character', () => {
+    assert.equal(title(`# ${DIRTY}`), 'Wire the export');
+    assert.equal(nextStep(plan(`- [ ] 2. ${DIRTY}`)), '2. Wire the export');
+    assert.deepEqual(planSteps(plan(`- [ ] \u001b2. ${DIRTY}`)), [
+        {
+            done: false,
+            title: 'Wire the export'
+        }
+    ]);
+
+    assert.equal(joined(bandLines(input({
+        agents: [
+            {
+                type: 'brigade:commis',
+                description: DIRTY
+            }
+        ]
+    }), 100))[1], '┃ commis   Wire the export');
+});
+
+test('a title or a next step of control characters alone is none', () => {
+    assert.equal(title('# \u001b\u0007'), null);
+    assert.equal(nextStep(plan('- [ ] \u009b')), null);
+});
+
 test('spinnerWord follows the latest brigade subagent', () => {
     const of = (...types) => spinnerWord(types.map((type) => ({
         type
