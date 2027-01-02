@@ -40,6 +40,7 @@ function engine(on) {
         } as Record<string, string>,
         broken: null as string | null,
         brokenPath: null as string | null,
+        exitCode: 0,
         delay: 0,
         runs: 0,
         // What `$.agent.list()` answers, and the id the next spawn gets.
@@ -73,7 +74,7 @@ function engine(on) {
 
         return {
             value: {
-                exitCode: 0,
+                exitCode: world.exitCode,
                 stdout: e.argv.includes('worktree') ? PORCELAIN : 'develop\n',
                 stderr: '',
                 isStdoutTruncated: false,
@@ -143,8 +144,9 @@ function engine(on) {
     }))
     on('ui.render', ($, e) => {
         const { Text } = $.ui.resolve(e)
+        const word = (e.props as { word?: string }).word
 
-        return h(Text, null, 'engine')
+        return h(Text, null, word ? `engine ${word}` : 'engine')
     })
 
     return {
@@ -621,4 +623,262 @@ test('a spawn and the start of a run do not wait for git', async ($, on) => {
     await startRun($, 'a1')
 
     expect(await shown($, clock)).toBe('engine')
+})
+
+const WELCOME = {
+    plugin: 'brigade',
+    surface: 'terminal',
+    component: 'Welcome',
+    props: {
+        version: '2.1.0',
+        model: 'm',
+        plan: 'p',
+        cwd: '/repo',
+        agent: null,
+        isLive: true
+    }
+} as const
+
+const SPINNER = {
+    plugin: 'brigade',
+    surface: 'terminal',
+    component: 'Spinner',
+    props: {
+        word: 'Sauteing',
+        message: null,
+        suffix: '…',
+        mode: 'responding'
+    }
+} as const
+
+const row = (type: string) => ({
+    plugin: 'brigade',
+    surface: 'terminal',
+    component: 'AgentRow',
+    props: {
+        ...agent('a1', 'Add the CSV serializer', 1, {
+            type
+        }),
+        kind: 'local_agent',
+        taskStatus: 'running',
+        label: 'Add the CSV serializer',
+        cwd: '/repo',
+        tokenCount: 0,
+        tokenSamples: [],
+        hasRow: true,
+        rowIds: ['a1'],
+        isHidden: false
+    }
+} as const)
+
+// Every Text of a mounted drawing, in document order.
+async function texts($, target) {
+    const ui = await $.ui.mount(target)
+    const found = await ui.findAll({
+        type: 'Text'
+    })
+
+    await ui.unmount()
+
+    return found.map((item) => item.text)
+}
+
+const CARD = [
+    'engine',
+    'Brigade',
+    'Branch   feat/export-csv',
+    'Feature  Export CSV',
+    'Stage    Build 3/7',
+    'Next     4. Step'
+]
+
+// A line and its one span show the same text.
+const cardTexts = async ($) => [...new Set(await texts($, WELCOME))]
+
+const titled = (world) => {
+    world.files['/repo-csv/.claude/context/features/feat-export-csv/spec.md'] = '# Export CSV'
+}
+
+test('the welcome keeps the engine drawing and adds the card of the feature', async ($, on) => {
+    const { world, clock } = engine(on)
+
+    titled(world)
+    await start($)
+    await clock.settle()
+
+    expect(await cardTexts($)).toEqual(CARD)
+
+    const ui = await $.ui.mount(WELCOME)
+    const boxes = await ui.findAll({
+        type: 'Box'
+    })
+    const card = boxes.find((item) => item.props.borderStyle !== undefined)
+    // The line, then the span that holds the style.
+    const heading = (await ui.findAll({
+        type: 'Text',
+        text: /^Brigade$/
+    })).at(-1)
+
+    expect(card?.props.borderStyle).toBe('round')
+    expect(card?.props.borderColor).toBe('warning')
+    expect(card?.props.paddingX).toBe(1)
+    expect(card?.props.alignSelf).toBe('flex-start')
+    expect(heading?.props.color).toBe('warning')
+    expect(heading?.props.bold).toBe(true)
+    await ui.unmount()
+})
+
+test('without a feature the welcome adds one line and no border', async ($, on) => {
+    const { world, clock } = engine(on)
+
+    world.files = {}
+    await start($)
+    await clock.settle()
+
+    const ui = await $.ui.mount(WELCOME)
+    const boxes = await ui.findAll({
+        type: 'Box'
+    })
+
+    expect(boxes.filter((item) => item.props.borderStyle !== undefined)).toEqual([])
+    expect(await ui.find({
+        type: 'Text',
+        text: /^Brigade  develop$/
+    })).toBeDefined()
+    expect(await ui.find({
+        type: 'Text',
+        text: /^engine$/
+    })).toBeDefined()
+    await ui.unmount()
+})
+
+test('a git failure gives the engine welcome alone', async ($, on) => {
+    const { world, clock } = engine(on)
+
+    world.exitCode = 128
+    await start($)
+    await clock.settle()
+
+    expect(await texts($, WELCOME)).toEqual(['engine'])
+})
+
+test('a failing read gives the engine welcome alone', async ($, on) => {
+    const { world, clock } = engine(on)
+
+    world.broken = 'fs.read'
+    await start($)
+    await clock.settle()
+
+    expect(await texts($, WELCOME)).toEqual(['engine'])
+})
+
+test('a copy of the header gets no card', async ($, on) => {
+    const { clock } = engine(on)
+
+    await start($)
+    await clock.settle()
+
+    expect(await texts($, {
+        ...WELCOME,
+        props: {
+            ...WELCOME.props,
+            isLive: false
+        }
+    })).toEqual(['engine'])
+})
+
+test('the spinner word follows the role while a feature is shown', async ($, on) => {
+    const { world, clock } = engine(on)
+
+    await start($)
+    await clock.settle()
+    expect(await texts($, SPINNER)).toEqual(['engine Running the kitchen'])
+
+    world.agents = [
+        agent('a1', 'Add the CSV serializer', 1)
+    ]
+    await spawn($)
+    await clock.settle()
+
+    expect(await texts($, SPINNER)).toEqual(['engine Cooking'])
+})
+
+test('without a feature the spinner keeps its word', async ($, on) => {
+    const { world, clock } = engine(on)
+
+    world.files = {}
+    await start($)
+    await clock.settle()
+
+    expect(await texts($, SPINNER)).toEqual(['engine Sauteing'])
+})
+
+for (const [type, color] of [
+    ['brigade:commis', 'planMode'],
+    ['brigade:chef-de-partie', 'merged'],
+    ['brigade:aboyeur', 'bashBorder']
+]) {
+    test(`the row of ${type} gets a mark beside the engine row`, async ($, on) => {
+        engine(on)
+
+        const ui = await $.ui.mount(row(type))
+        const mark = await ui.find({
+            type: 'Text',
+            text: /^┃ $/
+        })
+
+        expect(mark?.props.color).toBe(color)
+        expect(await ui.find({
+            type: 'Text',
+            text: /^engine$/
+        })).toBeDefined()
+        await ui.unmount()
+    })
+}
+
+for (const type of ['Explore', 'commis']) {
+    test(`the row of ${type} is untouched`, async ($, on) => {
+        engine(on)
+
+        expect(await texts($, row(type))).toEqual(['engine'])
+    })
+}
+
+for (const [name, target, drawn] of [
+    ['welcome', WELCOME, 'engine'],
+    ['spinner', SPINNER, 'engine Sauteing'],
+    ['agent row', row('brigade:commis'), 'engine']
+] as const) {
+    test(`the desktop ${name} stays the engine's`, async ($, on) => {
+        const { clock } = engine(on)
+
+        await start($)
+        await clock.settle()
+
+        expect(await texts($, {
+            ...target,
+            surface: 'desktop'
+        })).toEqual([drawn])
+    })
+}
+
+test('mounting and redrawing read nothing and run no git', async ($, on) => {
+    const { world, clock } = engine(on)
+
+    titled(world)
+    await start($)
+    await clock.settle()
+
+    const before = world.runs
+
+    // A read would now fail and change what is drawn.
+    world.broken = 'fs.read'
+
+    for (let draw = 0; draw < 2; draw += 1) {
+        expect(await cardTexts($)).toEqual(CARD)
+        await texts($, SPINNER)
+        await texts($, row('brigade:commis'))
+    }
+
+    expect(world.runs).toBe(before)
 })

@@ -47,6 +47,15 @@ export function worktrees(porcelain) {
     });
 }
 
+// The first unticked step, at column zero like STEP.
+export function nextStep(plan) {
+    return /^- \[ \] +(\S.*)$/m.exec(plan ?? '')?.[1].trimEnd() ?? null;
+}
+
+export function title(spec) {
+    return /^# +(\S.*)$/m.exec(spec)?.[1].trimEnd() ?? null;
+}
+
 export function folderName(branch) {
     return branch.replaceAll('/', '-');
 }
@@ -109,10 +118,10 @@ function currentStage(name, { ticked, total }, bar) {
         return `● ${name}`;
     }
 
-    const filled = total > 0 ? Math.floor((ticked * CELLS) / total) : 0;
-    const cells = bar ? ` ${'█'.repeat(filled)}${'░'.repeat(CELLS - filled)}` : '';
+    const filled = Math.floor((ticked * CELLS) / total);
+    const cells = bar ? `  ${'█'.repeat(filled)}${'░'.repeat(CELLS - filled)}` : '';
 
-    return `● ${name}${bar ? ' ' : ''}${cells} ${ticked}/${total}`;
+    return `● ${name}${cells} ${ticked}/${total}`;
 }
 
 function stagePart(name, index, progress, bar) {
@@ -250,4 +259,59 @@ export function bandLines({ branch, others, stage, agents }, width) {
     }
 
     return lines.map((line) => truncate(line, width));
+}
+
+const WORDS = {
+    commis: 'Cooking',
+    'chef-de-partie': 'Tasting',
+    aboyeur: 'Calling the pass'
+};
+
+// The latest started brigade subagent names the work.
+export function spinnerWord(agents) {
+    const latest = agents.findLast((agent) => agent.type.startsWith('brigade:'));
+
+    return WORDS[latest?.type.slice('brigade:'.length)] ?? 'Running the kitchen';
+}
+
+const field = (label, value) => (value
+    ? [
+        [
+            plain(`${label.padEnd(9)}${value}`)
+        ]
+    ]
+    : []);
+
+// The welcome card; without a feature one line, and nothing without a branch.
+export function welcomeLines({ branch, others, stage, title, next }) {
+    if (!branch) {
+        return [];
+    }
+
+    const name = {
+        text: 'Brigade',
+        color: PALETTE.brigade,
+        bold: true
+    };
+
+    if (!stage) {
+        return [
+            [
+                name,
+                plain(`  ${branch}`)
+            ]
+        ];
+    }
+
+    const { current, ticked, total } = stage;
+
+    return [
+        [
+            name
+        ],
+        ...field('Branch', `${branch}${more(others)}`),
+        ...field('Feature', title),
+        ...field('Stage', current === 'Build' ? `${current} ${ticked}/${total}` : current),
+        ...field('Next', next)
+    ];
 }

@@ -84,7 +84,26 @@ Band, above the prompt, the progress of the current feature:
 - The second line appears only while a Brigade subagent runs: its role and task, the latest started, with `+N` for the others.
 - It only reads: it writes nothing and blocks nothing.
 - `ctrl+x ctrl+a` collapses it.
-- It may be absent: older Claude Code versions do not draw it, and for installed plugins it seems to depend on a gradual rollout on Anthropic's side (an observation, not a confirmed fact). The guards do not depend on it.
+
+The same module dresses three of the engine's drawings, in the terminal only. The card and the agent mark are added beside Claude Code's own drawing; on the spinner only the word changes:
+
+- A card under the welcome logo: branch (with `+N`), feature (the title of `spec.md`), stage and next step of the plan. Without a feature: one line, `Brigade  <branch>`.
+- The spinner's word, while a feature is shown: "Cooking" (commis), "Tasting" (chef de partie), "Calling the pass" (aboyeur) or "Running the kitchen" (no Brigade subagent). Time, tokens and state messages stay as they are.
+- A mark in the role's color beside the row of each `brigade:*` agent, which keeps its text and behavior.
+
+Your theme, messages, tool results, status line and permission dialogs, and the rows of other agents, stay untouched. Any error or missing data: the engine's own drawing.
+
+```
+╭──────────────────────────────────╮
+│ Brigade                          │
+│ Branch   feat/export-csv         │
+│ Feature  Export CSV              │
+│ Stage    Build 2/3               │
+│ Next     3. Wire the export      │
+╰──────────────────────────────────╯
+```
+
+The band, the card, the spinner word and the mark may be absent: older Claude Code versions do not draw them, and for installed plugins they seem to depend on a gradual rollout on Anthropic's side (an observation, not a confirmed fact). The guards do not depend on them.
 
 Project files:
 

@@ -1,12 +1,14 @@
 // Hooks module of the plugin: the engine loads it and calls register().
 // It draws the progress of the current feature in a band above the prompt. It only reads.
+// It also adds a card under the welcome logo, sets the spinner's word and marks Brigade's agent rows.
 // It runs with no Node and no DOM, and import() is refused.
 
 import {
-    bandLines, folderName, pickFeature, stage, worktrees
+    PALETTE, bandLines, folderName, nextStep, pickFeature, spinnerWord, stage, title, welcomeLines, worktrees
 } from './band-logic.mjs';
 
 // The band's data, or null for no band.
+// Without a feature its stage is null: only the welcome uses it.
 let state = null;
 let timer = null;
 
@@ -101,7 +103,11 @@ async function readBand($) {
     const picked = pickFeature(features, sessionBranch);
 
     if (!picked) {
-        return null;
+        return {
+            branch: sessionBranch,
+            stage: null,
+            agents: []
+        };
     }
 
     const { branch, folder } = picked.feature;
@@ -113,6 +119,8 @@ async function readBand($) {
     return {
         branch,
         others: picked.others,
+        title: title(spec),
+        next: nextStep(plan),
         stage: stage({
             spec,
             plan,
@@ -141,7 +149,7 @@ async function refresh($) {
     state = read;
 
     try {
-        if (state) {
+        if (state?.stage) {
             timer ??= $.clock.every(10000, () => refresh($));
         } else {
             timer?.cancel();
@@ -152,6 +160,17 @@ async function refresh($) {
     } catch {
         // The band is not worth an error in the session.
     }
+}
+
+// One Text per line, a nested one per segment.
+function textLines(Text, lines) {
+    return lines.map((line) => h(Text, {
+        wrap: 'truncate-end'
+    }, ...line.map(({ text, color, bold, dim }) => h(Text, {
+        color,
+        bold,
+        dimColor: dim
+    }, text))));
 }
 
 export function register(on) {
@@ -200,7 +219,7 @@ export function register(on) {
     on('ui.render', {
         component: 'AbovePrompt'
     }, ($, e, next) => {
-        if (!state || e.props.hasSurvey) {
+        if (!state?.stage || e.props.hasSurvey) {
             return next(e);
         }
 
@@ -208,12 +227,74 @@ export function register(on) {
 
         return h(Box, {
             flexDirection: 'column'
-        }, ...bandLines(state, e.props.bodyColumns).map((line) => h(Text, {
-            wrap: 'truncate-end'
-        }, ...line.map(({ text, color, bold, dim }) => h(Text, {
-            color,
-            bold,
-            dimColor: dim
-        }, text)))));
+        }, ...textLines(Text, bandLines(state, e.props.bodyColumns)));
+    });
+
+    // The engine's logo stays, what Brigade adds comes under it.
+    on('ui.render', {
+        component: 'Welcome'
+    }, async ($, e, next) => {
+        // A copy of the header, as in the /resume preview, is not live.
+        const read = e.surface === 'terminal' && e.props.isLive ? state : null;
+        const lines = read ? welcomeLines(read) : [];
+
+        if (lines.length === 0) {
+            return next(e);
+        }
+
+        const { Box, Text } = $.ui.resolve(e);
+        const drawn = textLines(Text, lines);
+
+        return h(Box, {
+            flexDirection: 'column'
+        }, await next(e), read.stage
+            ? h(Box, {
+                flexDirection: 'column',
+                borderStyle: 'round',
+                borderColor: PALETTE.brigade,
+                paddingX: 1,
+                alignSelf: 'flex-start'
+            }, ...drawn)
+            : drawn[0]);
+    });
+
+    // Only the word changes: time, tokens and messages stay the engine's.
+    on('ui.render', {
+        component: 'Spinner'
+    }, ($, e, next) => {
+        if (e.surface !== 'terminal' || !state?.stage) {
+            return next(e);
+        }
+
+        return next({
+            ...e,
+            props: {
+                ...e.props,
+                word: spinnerWord(state.agents)
+            }
+        });
+    });
+
+    // A mark beside the engine's row, which has no color of its own to change.
+    on('ui.render', {
+        component: 'AgentRow'
+    }, async ($, e, next) => {
+        const { type } = e.props;
+
+        const color = e.surface === 'terminal' && type.startsWith('brigade:')
+            ? PALETTE.roles[type.slice('brigade:'.length)]
+            : undefined;
+
+        if (!color) {
+            return next(e);
+        }
+
+        const { Box, Text } = $.ui.resolve(e);
+
+        return h(Box, {
+            flexDirection: 'row'
+        }, h(Text, {
+            color
+        }, '┃ '), await next(e));
     });
 }

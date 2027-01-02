@@ -5,8 +5,12 @@ import {
     PALETTE,
     bandLines,
     folderName,
+    nextStep,
     pickFeature,
+    spinnerWord,
     stage,
+    title,
+    welcomeLines,
     worktrees
 } from '../hooks/band-logic.mjs';
 
@@ -623,4 +627,103 @@ test('bandLines leaves no empty segment when the cut falls just before the curre
 
     assert.equal(lines[0].every((part) => part.text !== ''), true);
     assert.deepEqual(currents(lines), []);
+});
+
+test('nextStep is the first unticked step at column zero', () => {
+    const text = plan('- [x] 1. a', '  - [ ] detail', '- [ ] 2. Wire the export', '- [ ] 3. c');
+
+    assert.equal(nextStep(text), '2. Wire the export');
+    assert.equal(nextStep(text.replaceAll('\n', '\r\n')), '2. Wire the export');
+});
+
+test('nextStep is null with no plan or nothing left', () => {
+    assert.equal(nextStep(null), null);
+    assert.equal(nextStep(plan('- [x] 1. a', '  - [ ] detail')), null);
+});
+
+test('title is the first level one heading', () => {
+    assert.equal(title('## Draft\n\n# Export CSV\n# Other\n'), 'Export CSV');
+    assert.equal(title('# Export CSV\r\n\r\nText'), 'Export CSV');
+    assert.equal(title('## Goal\n#tag\n'), null);
+});
+
+test('spinnerWord follows the latest brigade subagent', () => {
+    const of = (...types) => spinnerWord(types.map((type) => ({
+        type
+    })));
+
+    assert.equal(of('brigade:commis'), 'Cooking');
+    assert.equal(of('brigade:chef-de-partie'), 'Tasting');
+    assert.equal(of('brigade:aboyeur'), 'Calling the pass');
+    assert.equal(of('brigade:commis', 'brigade:aboyeur', 'Explore'), 'Calling the pass');
+    assert.equal(of(), 'Running the kitchen');
+    assert.equal(of('Explore'), 'Running the kitchen');
+});
+
+const card = (extra = {}) => ({
+    branch: 'feat/export-csv',
+    others: 0,
+    stage: {
+        current: 'Build',
+        ticked: 2,
+        total: 3
+    },
+    title: 'Export CSV',
+    next: '3. Wire the export',
+    ...extra
+});
+
+test('welcomeLines gives the lines of the card', () => {
+    const lines = welcomeLines(card());
+
+    assert.deepEqual(joined(lines), [
+        'Brigade',
+        'Branch   feat/export-csv',
+        'Feature  Export CSV',
+        'Stage    Build 2/3',
+        'Next     3. Wire the export'
+    ]);
+
+    assert.deepEqual(lines[0], [
+        {
+            text: 'Brigade',
+            color: PALETTE.brigade,
+            bold: true
+        }
+    ]);
+});
+
+test('welcomeLines counts the other features, and shows progress only in Build', () => {
+    assert.deepEqual(joined(welcomeLines(card({
+        others: 2,
+        stage: {
+            current: 'Review',
+            ticked: 3,
+            total: 3
+        },
+        title: null,
+        next: null
+    }))), [
+        'Brigade',
+        'Branch   feat/export-csv +2',
+        'Stage    Review'
+    ]);
+});
+
+test('welcomeLines without a feature is one line, and nothing without a branch', () => {
+    const lines = welcomeLines({
+        branch: 'develop',
+        stage: null
+    });
+
+    assert.deepEqual(joined(lines), [
+        'Brigade  develop'
+    ]);
+
+    assert.equal(lines[0][0].color, PALETTE.brigade);
+    assert.equal(lines[0][0].bold, true);
+    assert.deepEqual(welcomeLines({
+        branch: '',
+        stage: null
+    }), []);
 });
