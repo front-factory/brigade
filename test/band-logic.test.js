@@ -4,7 +4,9 @@ import { test } from 'node:test';
 import {
     PALETTE,
     bandLines,
+    compactLine,
     elapsed,
+    fileText,
     folderName,
     nextStep,
     paneLines,
@@ -1003,4 +1005,66 @@ test('paneLines shrinks the stage gaps, then cuts the lines', () => {
     assert.equal(drawn(pane(), 30)[10], '✓  Sum the order totals');
     assert.equal(drawn(pane(), 10)[11], '●  Co… now');
     assert.equal(drawn(pane(), 10)[10], '✓  Sum th…');
+});
+
+test('compactLine gives the stage and the latest brigade role', () => {
+    const line = compactLine({
+        stage: build(1, 3),
+        agents: [
+            {
+                type: 'brigade:aboyeur'
+            },
+            SERIALIZER,
+            {
+                type: 'Explore'
+            }
+        ]
+    });
+
+    assert.deepEqual(line, [
+        {
+            text: 'Brigade',
+            color: 'warning',
+            bold: true
+        },
+        {
+            text: '  Build 1/3'
+        },
+        {
+            text: '  '
+        },
+        {
+            text: 'commis',
+            color: 'planMode'
+        }
+    ]);
+});
+
+test('compactLine gives the stage alone without a brigade agent', () => {
+    const line = compactLine({
+        stage: {
+            current: 'Plan',
+            ticked: 0,
+            total: 3
+        },
+        agents: [
+            {
+                type: 'Explore'
+            }
+        ]
+    });
+
+    assert.equal(joined([
+        line
+    ])[0], 'Brigade  Plan');
+});
+
+test('fileText keeps tabs and newlines as the only control characters', () => {
+    assert.equal(fileText('a\r\nb\tc\rd\u0000\u001b[1m\u007f\u0085e\n'), 'a\nb\tcd[1me\n');
+});
+
+test('fileText cuts after 90000 characters, never inside a surrogate pair', () => {
+    assert.equal(fileText('a'.repeat(90001)), 'a'.repeat(90000));
+    assert.equal(fileText(`${'a'.repeat(89998)}😀b`), `${'a'.repeat(89998)}😀`);
+    assert.equal(fileText(`${'a'.repeat(89999)}😀`), 'a'.repeat(89999));
 });

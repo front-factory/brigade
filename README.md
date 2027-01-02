@@ -63,6 +63,7 @@ Commands:
 - `/brigade:init`: optional. Pins the options and enables the plugin for the team.
 - `/brigade:settings`: your personal settings.
 - `/brigade:migrate`: migrates a 1.x install.
+- `/brigade-board`: shows the side pane of the current feature, in the terminal only.
 
 Hooks:
 
@@ -96,6 +97,15 @@ A side pane shows the same feature in more detail, in the terminal only:
 - The branch (with `+N`), the four stages, and a bar with the ticked steps of the plan (`1 of 3`).
 - The steps of `plan.md`: `✓` done, `●` and `now` on the current one during Build, `○` otherwise. When they do not fit, those around the current one, with the number hidden above and below.
 - The three roles: a running one with its word and the time since its run started (up to 10 s late), the others `Waiting`.
+
+Opening and closing the pane:
+
+- It opens by itself once per session, without taking the keyboard, when a feature is first shown on the fullscreen layout. Claude Code draws it from 144 terminal columns, or from 110 once you have opened it before and not closed it since with Claude Code's close mark or `ctrl+x x` (the pane's `Close` does not count); below that it waits for a wider terminal. It never opens by itself on the main screen (tmux by default, `CLAUDE_CODE_NO_FLICKER=0`).
+- `/brigade-board` opens it at any width, beside the transcript on the fullscreen layout from 110 columns, otherwise above the prompt, and gives it the keyboard when the prompt is empty. It also works during a turn.
+- `Close`, Claude Code's close mark or `ctrl+x x` close it; it does not open by itself again. Esc gives the keyboard back to the prompt without closing.
+- Without a feature, a pane that opened by itself closes; one opened by `/brigade-board` says `no feature in progress`.
+- `Plan` and `Spec` show `plan.md` or `spec.md`, scrollable, as last read; `Back` returns. The keys `p`, `s` and `b` work while the pane holds the keyboard; a click works where the terminal reports clicks.
+- While the pane is drawn, the band is one line: `Brigade  Build 1/3  commis`. Closed, waiting or behind another pane, the full band comes back (up to 10 s later).
 
 Your theme, messages, tool results, status line and permission dialogs, and the rows of other agents, stay untouched. Any error or missing data: the engine's own drawing.
 

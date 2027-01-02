@@ -47,7 +47,8 @@ Session start flow:
 Band flow:
 1. `band.mjs` lists the worktrees and the session's branch with git, looks for `spec.md` in each feature folder, reads `spec.md` and `plan.md` of the picked one and lists the running subagents.
 2. It refreshes at session start, when a subagent is spawned or starts a turn, when any turn ends, and every 10 s while a feature is shown.
-3. It draws the band above the prompt and, in the terminal only, the card under the welcome logo, the spinner word and a mark beside `brigade:*` agent rows. A redraw reads nothing: it uses the state already kept. Any error: no band, card or spinner word; the agent mark reads no state, so it stays when git fails.
+3. At session start it registers `/brigade-board`, which opens the side pane. The first band of a feature on the fullscreen layout also opens it, once; a read that finds no feature closes it, unless the command was used. The band is one line while the pane is drawn.
+4. It draws the band above the prompt and, in the terminal only, the card under the welcome logo, the spinner word and a mark beside `brigade:*` agent rows. A redraw reads nothing: it uses the state already kept. Any error: no band, card or spinner word; the agent mark reads no state, so it stays when git fails.
 
 Guard decision: each guard reads the tool call from stdin. A call with an `agent_id` comes from a subagent; without it, from the main session. The git guard lets only `brigade:aboyeur` write to git and asks or denies the risky commands. It judges a write on the branch of the folder the command targets (`git -C`, `cd`), and asks when it cannot read that folder. The edit guard denies the main session any path inside the project but `README.md`, Markdown under `docs/` and `.claude/context/`, `.claude/settings.json` and `.claude/settings.local.json`, then allows `~/.claude/` and the temp folder outside it.
 

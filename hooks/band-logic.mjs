@@ -538,3 +538,39 @@ export function paneLines(state, width, rows) {
 
     return lines.map((line) => truncate(line, inner));
 }
+
+// The band's one line while the pane is drawn: the stage and the latest brigade role.
+export function compactLine({ stage, agents }) {
+    const { current, ticked, total } = stage;
+    const role = agents.findLast((agent) => agent.type.startsWith('brigade:'))?.type.slice('brigade:'.length);
+
+    return [
+        {
+            text: 'Brigade',
+            color: PALETTE.brigade,
+            bold: true
+        },
+        plain(`  ${current === 'Build' ? `${current} ${ticked}/${total}` : current}`),
+        ...(role
+            ? [
+                plain('  '),
+                {
+                    text: role,
+                    color: PALETTE.roles[role]
+                }
+            ]
+            : [])
+    ];
+}
+
+// The engine's Markdown takes 100000 characters, with tab and newline its only control ones.
+const FILE_LIMIT = 90000;
+
+export function fileText(text) {
+    const clean = text.replace(/\r\n/g, '\n').replace(/(?![\t\n])\p{Cc}/gu, '');
+
+    // A surrogate pair is kept whole or left out.
+    return clean.length > FILE_LIMIT
+        ? clean.slice(0, FILE_LIMIT).replace(/[\uD800-\uDBFF]$/, '')
+        : clean;
+}

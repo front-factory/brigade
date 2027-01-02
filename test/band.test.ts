@@ -47,7 +47,12 @@ function engine(on) {
         // What `$.agent.list()` answers, and the id the next spawn gets.
         agents: [] as Record<string, unknown>[],
         spawned: 'a1' as string | null,
-        spawnDelay: 0
+        spawnDelay: 0,
+        // What the plugin asked of the engine, and what `$.ui.panes()` answers.
+        registered: [] as Record<string, unknown>[],
+        opened: [] as Record<string, unknown>[],
+        closed: [] as Record<string, unknown>[],
+        panes: [] as Record<string, unknown>[]
     }
     const clock = mock.clock(on)
     const find = (path: string) => Object.keys(world.files).find((key) => path.replaceAll('\\', '/').endsWith(key))
@@ -134,6 +139,40 @@ function engine(on) {
                 model: 'x',
                 agentId: world.spawned
             }
+    })
+    on('command.register', (_, e) => {
+        world.registered.push({ ...e })
+        check('command.register', '')
+
+        return {
+            value: {
+                command: e.name
+            }
+        }
+    })
+    on('ui.open', (_, e) => {
+        world.opened.push({ ...e })
+        check('ui.open', '')
+
+        return {
+            value: {
+                isPlaced: true
+            }
+        }
+    })
+    on('ui.close', (_, e) => {
+        world.closed.push({ ...e })
+
+        return {
+            value: undefined
+        }
+    })
+    on('ui.panes', () => {
+        check('ui.panes', '')
+
+        return {
+            value: world.panes
+        }
     })
     on('session.start', (_, e) => ({
         cwd: e.cwd
@@ -981,4 +1020,354 @@ test('no feature, or another surface, leaves the pane to the engine', async ($, 
     await clock.settle()
 
     expect(await paneRows($)).toEqual(['engine'])
+})
+
+const FULL = {
+    columns: 160,
+    rows: 40,
+    isFullscreen: true
+}
+
+// Mounts the band as the engine would draw it on `viewport`, and gives its first line.
+async function band($, clock, extra: Record<string, unknown> = { viewport: FULL }) {
+    await clock.settle()
+
+    const ui = await $.ui.mount({
+        ...BAND,
+        ...extra
+    })
+    const found = await ui.find({
+        type: 'Text',
+        text: /Brigade|engine/
+    })
+
+    await clock.settle()
+    await ui.unmount()
+
+    return found?.text
+}
+
+const board = ($) => $.command.run({
+    command: 'brigade-board',
+    args: '',
+    origin: {
+        kind: 'composer'
+    },
+    presentation: {
+        isFullscreen: true,
+        columns: 80
+    }
+})
+
+const SHOWN = {
+    id: 'brigade',
+    title: 'Brigade',
+    isShown: true,
+    isFocused: false,
+    isPlaced: true
+}
+
+test('the session start registers /brigade-board', async ($, on) => {
+    const { world, clock } = engine(on)
+
+    await start($)
+    await clock.settle()
+
+    expect(world.registered.length).toBe(1)
+    expect(world.registered[0].name).toBe('brigade-board')
+    expect(world.registered[0].description).toBe('Show the Brigade pane of the current feature')
+    expect(world.registered[0].immediate).toBe(true)
+    expect(world.registered[0].isTerminalOnly).toBe(true)
+})
+
+test('a refused registration still shows the band', async ($, on) => {
+    const { world, clock } = engine(on)
+
+    world.broken = 'command.register'
+    await start($)
+
+    expect(await shown($, clock)).toBe(line(3))
+    expect(world.registered.length).toBe(1)
+})
+
+test('the first band of a feature on the fullscreen layout opens the pane, once', async ($, on) => {
+    const { world, clock } = engine(on)
+    const files = world.files
+
+    await start($)
+    await band($, clock)
+
+    expect(world.opened.length).toBe(1)
+    expect(world.opened[0].id).toBe('brigade')
+    expect(world.opened[0].title).toBe('Brigade')
+    expect(world.opened[0].columns).toBe(50)
+    expect(world.opened[0].focus).toBeUndefined()
+
+    await band($, clock)
+    world.files = {}
+    await endTurn($)
+    await band($, clock)
+    world.files = files
+    await endTurn($)
+
+    expect(await band($, clock)).toBe(line(3))
+    expect(world.opened.length).toBe(1)
+})
+
+for (const [name, extra] of [
+    ['the main screen', { viewport: { ...FULL, isFullscreen: false } }],
+    ['no viewport', {}],
+    ['the desktop', { viewport: FULL, surface: 'desktop' }]
+] as const) {
+    test(`on ${name} the pane does not open by itself`, async ($, on) => {
+        const { world, clock } = engine(on)
+
+        await start($)
+
+        expect(await band($, clock, extra)).toBe(line(3))
+        expect(world.opened).toEqual([])
+    })
+}
+
+test('without a feature the pane does not open by itself', async ($, on) => {
+    const { world, clock } = engine(on)
+
+    world.files = {}
+    await start($)
+
+    expect(await band($, clock)).toBe('engine')
+    expect(world.opened).toEqual([])
+})
+
+test('a rejected open leaves the band', async ($, on) => {
+    const { world, clock } = engine(on)
+
+    world.broken = 'ui.open'
+    await start($)
+
+    expect(await band($, clock)).toBe(line(3))
+    expect(await band($, clock)).toBe(line(3))
+    expect(world.opened.length).toBe(1)
+})
+
+test('/brigade-board opens the pane with the keyboard, and no unasked open follows', async ($, on) => {
+    const { world, clock } = engine(on)
+
+    await start($)
+    await clock.settle()
+
+    expect(await board($)).toEqual({
+        text: 'Brigade pane opened.'
+    })
+    expect(world.opened.length).toBe(1)
+    expect(world.opened[0].focus).toBe(true)
+    expect(world.opened[0].columns).toBe(50)
+    expect(world.opened[0].rows).toBe(40)
+
+    await band($, clock)
+
+    expect(world.opened.length).toBe(1)
+})
+
+test('a read with no feature closes a pane nobody asked for', async ($, on) => {
+    const { world, clock } = engine(on)
+
+    world.files = {}
+    await start($)
+    await clock.settle()
+
+    expect(world.closed.map((item) => item.id)).toEqual(['brigade'])
+})
+
+test('after /brigade-board, a read with no feature leaves the pane and it says so', async ($, on) => {
+    const { world, clock } = engine(on)
+
+    await start($)
+    await clock.settle()
+    await board($)
+    world.files = {}
+    await endTurn($)
+    await clock.settle()
+
+    expect(world.closed).toEqual([])
+    expect((await paneRows($))[0]).toBe('Brigade  no feature in progress')
+})
+
+test('a failed read closes nothing', async ($, on) => {
+    const { world, clock } = engine(on)
+
+    world.broken = 'process.run'
+    await start($)
+    await clock.settle()
+
+    expect(world.closed).toEqual([])
+})
+
+test('the band is one line while the pane is drawn', async ($, on) => {
+    const { world, clock } = engine(on)
+
+    world.panes = [SHOWN]
+    await start($)
+
+    expect(await band($, clock)).toBe('Brigade  Build 3/7')
+
+    world.agents = [
+        agent('a1', 'Add the CSV serializer', 1)
+    ]
+    await spawn($)
+    await clock.settle()
+
+    const ui = await $.ui.mount(BAND)
+    const rows = (await ui.findAll({
+        type: 'Text'
+    })).map((item) => item.text)
+    const name = (await ui.findAll({
+        type: 'Text',
+        text: /^Brigade$/
+    })).at(-1)
+    const role = await ui.find({
+        type: 'Text',
+        text: /^commis$/
+    })
+
+    expect(rows[0]).toBe('Brigade  Build 3/7  commis')
+    expect(rows).not.toContain(CSV)
+    expect(name?.props.color).toBe('warning')
+    expect(name?.props.bold).toBe(true)
+    expect(role?.props.color).toBe('planMode')
+    await ui.unmount()
+
+    expect(await shown($, clock, {
+        hasSurvey: true,
+        bodyColumns: 80
+    })).toBe('engine')
+})
+
+for (const [name, panes, broken] of [
+    ['no pane is listed', [], null],
+    ['the pane waits', [{ ...SHOWN, isPlaced: false }], null],
+    ['the pane is hidden', [{ ...SHOWN, isShown: false }], null],
+    ['another pane is drawn', [{ ...SHOWN, id: 'other' }], null],
+    ['ui.panes fails', [SHOWN], 'ui.panes']
+] as const) {
+    test(`the band stays whole when ${name}`, async ($, on) => {
+        const { world, clock } = engine(on)
+
+        world.panes = [...panes]
+        world.broken = broken
+        await start($)
+
+        expect(await band($, clock)).toBe(line(3))
+    })
+}
+
+const keys = async (ui) => (await ui.findAll({
+    type: 'Button'
+})).map((item) => item.props.hotkey ?? item.props.role)
+
+const markdown = async (ui) => (await ui.find({
+    type: 'Markdown'
+}))?.props.text
+
+test('the pane shows plan.md and spec.md as last read, and comes back', async ($, on) => {
+    const { world, clock } = engine(on)
+
+    titled(world)
+    await start($)
+    await clock.settle()
+
+    const before = [world.runs, world.reads]
+    const ui = await $.ui.mount(PANE)
+
+    expect(await keys(ui)).toEqual(['p', 's', 'dismiss'])
+    expect(await markdown(ui)).toBeUndefined()
+
+    await ui.press({
+        key: 'plan'
+    })
+
+    expect(await markdown(ui)).toBe(plan(3))
+    expect(await keys(ui)).toEqual(['b', 'dismiss'])
+    expect(await ui.find({
+        type: 'Text',
+        text: /^Brigade  plan\.md$/
+    })).toBeDefined()
+    expect((await ui.findAll({
+        type: 'Box'
+    })).filter((item) => item.props.overflowY === 'scroll').length).toBe(1)
+
+    await ui.press({
+        key: 'back'
+    })
+
+    expect(await markdown(ui)).toBeUndefined()
+
+    await ui.press({
+        key: 'spec'
+    })
+
+    expect(await markdown(ui)).toBe('# Export CSV')
+    await ui.unmount()
+
+    expect([world.runs, world.reads]).toEqual(before)
+})
+
+test('the command shows the board again after a file view', async ($, on) => {
+    const { clock } = engine(on)
+
+    await start($)
+    await clock.settle()
+
+    const ui = await $.ui.mount(PANE)
+
+    await ui.press({
+        key: 'plan'
+    })
+    await board($)
+    await clock.settle()
+
+    expect(await markdown(ui)).toBeUndefined()
+    expect(await keys(ui)).toEqual(['p', 's', 'dismiss'])
+    await ui.unmount()
+})
+
+test('without plan.md the pane has no Plan button', async ($, on) => {
+    const { world, clock } = engine(on)
+
+    delete world.files['/repo-csv/.claude/context/features/feat-export-csv/plan.md']
+    await start($)
+    await clock.settle()
+
+    const ui = await $.ui.mount(PANE)
+
+    expect(await keys(ui)).toEqual(['s', 'dismiss'])
+    await ui.unmount()
+})
+
+test('Close closes the pane', async ($, on) => {
+    const { world, clock } = engine(on)
+
+    await start($)
+    await clock.settle()
+
+    const ui = await $.ui.mount(PANE)
+
+    await ui.press({
+        key: 'close'
+    })
+
+    expect(world.closed.map((item) => item.id)).toEqual(['brigade'])
+    await ui.unmount()
+})
+
+test('a refused open makes /brigade-board say so', async ($, on) => {
+    const { world, clock } = engine(on)
+
+    await start($)
+    await clock.settle()
+    world.broken = 'ui.open'
+
+    expect(await board($)).toEqual({
+        text: 'Brigade pane could not be opened.'
+    })
 })

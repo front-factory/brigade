@@ -1,11 +1,12 @@
 // Hooks module of the plugin: the engine loads it and calls register().
 // It draws the progress of the current feature in a band above the prompt. It only reads.
 // It also draws the side pane, adds a card under the welcome logo, sets the spinner's word and marks Brigade's agent rows.
+// It opens the pane once by itself, closes it when no feature is left, and registers /brigade-board to show it.
 // It runs with no Node and no DOM, and import() is refused.
 
 import {
-    PALETTE, bandLines, folderName, nextStep, paneLines, pickFeature, spinnerWord, stage, title, welcomeLines,
-    worktrees
+    PALETTE, bandLines, compactLine, fileText, folderName, nextStep, paneLines, pickFeature, spinnerWord, stage,
+    title, welcomeLines, worktrees
 } from './band-logic.mjs';
 
 // The band's data, or null for no band.
@@ -16,6 +17,19 @@ let timer = null;
 // Refreshes overlap: each takes a number, and an older result never replaces a newer one.
 let started = 0;
 let applied = 0;
+
+// The pane opens by itself once; one the person asked for is never closed under them.
+let offered = false;
+let asked = false;
+
+// What the pane shows: `board`, `plan` or `spec`.
+let view = 'board';
+
+const PANE = {
+    id: 'brigade',
+    title: 'Brigade',
+    columns: 50
+};
 
 // Subagents whose run ended: the list may still call them running at that moment.
 const ended = new Set();
@@ -161,8 +175,53 @@ async function refresh($) {
         }
 
         $.ui.invalidate('ui.render');
+
+        // A failed read says nothing about the feature.
+        if (read && !read.stage && !asked) {
+            await $.ui.close({
+                id: PANE.id
+            });
+        }
     } catch {
         // The band is not worth an error in the session.
+    }
+}
+
+async function openPane($) {
+    try {
+        await $.ui.open({
+            ...PANE
+        });
+
+        $.ui.invalidate('ui.render');
+    } catch {
+        // No pane: the band stays.
+    }
+}
+
+// Placed and shown, not waiting nor behind another tab.
+async function paneDrawn($) {
+    try {
+        return (await $.ui.panes()).some((pane) => pane.id === PANE.id && pane.isPlaced && pane.isShown);
+    } catch {
+        return false;
+    }
+}
+
+function show($, next) {
+    view = next;
+    $.ui.invalidate('ui.render');
+}
+
+async function closePane($) {
+    try {
+        await $.ui.close({
+            id: PANE.id
+        });
+
+        $.ui.invalidate('ui.render');
+    } catch {
+        // The engine's own close mark remains.
     }
 }
 
@@ -185,6 +244,17 @@ export function register(on) {
     // Git may take seconds: the session start and the turn's end do not wait for the band.
     on('session.start', async ($, e, next) => {
         const result = await next(e);
+
+        try {
+            await $.command.register({
+                name: 'brigade-board',
+                description: 'Show the Brigade pane of the current feature',
+                immediate: true,
+                isTerminalOnly: true
+            });
+        } catch {
+            // No command: the band stays.
+        }
 
         void refresh($);
 
@@ -226,33 +296,141 @@ export function register(on) {
 
     on('ui.render', {
         component: 'AbovePrompt'
-    }, ($, e, next) => {
+    }, async ($, e, next) => {
+        const terminal = e.surface === 'terminal';
+
+        // Only the fullscreen layout docks it: elsewhere it would take the room above the prompt.
+        if (terminal && state?.stage && !offered && e.viewport?.isFullscreen === true) {
+            offered = true;
+            void openPane($);
+        }
+
+        const compact = terminal && state?.stage && await paneDrawn($);
+
+        // Read after the wait: a refresh may have changed it.
         if (!state?.stage || e.props.hasSurvey) {
             return next(e);
         }
 
         const { Box, Text } = $.ui.resolve(e);
 
+        const lines = compact ? [
+            compactLine(state)
+        ] : bandLines(state, e.props.bodyColumns);
+
         return h(Box, {
             flexDirection: 'column'
-        }, ...textLines(Text, bandLines(state, e.props.bodyColumns)));
+        }, ...textLines(Text, lines));
+    });
+
+    on('command.run', {
+        command: 'brigade-board'
+    }, async ($) => {
+        offered = true;
+        asked = true;
+        view = 'board';
+
+        try {
+            await $.ui.open({
+                ...PANE,
+                rows: 40,
+                focus: true
+            });
+        } catch {
+            return {
+                text: 'Brigade pane could not be opened.'
+            };
+        }
+
+        $.ui.invalidate('ui.render');
+
+        return {
+            text: 'Brigade pane opened.'
+        };
     });
 
     on('ui.render', {
         component: 'Pane',
         requestId: 'brigade'
     }, ($, e, next) => {
-        if (e.surface !== 'terminal' || !state?.stage) {
+        if (e.surface !== 'terminal' || (!state?.stage && !asked)) {
             return next(e);
         }
 
-        const { Box, Text } = $.ui.resolve(e);
-        const lines = paneLines(state, e.props.bodyColumns - 2, e.props.scroll.bodyRows);
+        const { Box, Text, Button, Markdown } = $.ui.resolve(e);
 
-        return h(Box, {
+        const column = (...children) => h(Box, {
             flexDirection: 'column',
             paddingX: 1
-        }, ...textLines(Text, lines));
+        }, ...children);
+
+        const name = {
+            text: 'Brigade',
+            color: PALETTE.brigade,
+            bold: true
+        };
+
+        if (!state?.stage) {
+            return column(...textLines(Text, [
+                [
+                    name,
+                    {
+                        text: '  no feature in progress'
+                    }
+                ]
+            ]));
+        }
+
+        const button = (key, label, props) => h(Button, {
+            key,
+            label,
+            plain: true,
+            ...props
+        });
+
+        const footer = (...buttons) => h(Box, {
+            flexDirection: 'row',
+            gap: 4,
+            marginTop: 2
+        }, ...buttons, button('close', 'Close', {
+            role: 'dismiss',
+            onPress: () => closePane($)
+        }));
+
+        const file = (key, label, hotkey) => button(key, label, {
+            hotkey,
+            onPress: () => show($, key)
+        });
+        // A file gone since it was opened leaves the board.
+        const shown = view === 'board' ? null : state[view];
+
+        if (shown !== null) {
+            return column(...textLines(Text, [
+                [
+                    name,
+                    {
+                        text: `  ${view}.md`
+                    }
+                ]
+            ]), h(Box, {
+                flexDirection: 'column',
+                overflowY: 'scroll',
+                marginTop: 1
+            }, h(Markdown, {
+                text: fileText(shown)
+            })), footer(button('back', 'Back', {
+                hotkey: 'b',
+                onPress: () => show($, 'board')
+            })));
+        }
+
+        const lines = paneLines(state, e.props.bodyColumns - 2, e.props.scroll.bodyRows);
+
+        return column(...textLines(Text, lines), footer(...(state.plan === null
+            ? []
+            : [
+                file('plan', 'Plan', 'p')
+            ]), file('spec', 'Spec', 's')));
     });
 
     // The engine's logo stays, what Brigade adds comes under it.
