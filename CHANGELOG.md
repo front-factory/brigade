@@ -2,6 +2,27 @@
 
 All notable changes to this project will be documented in this file. See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [2.2.0](https://github.com/front-factory/brigade/compare/v2.1.0...v2.2.0) (2027-01-02)
+
+### Features
+
+* **hooks:** compute the stage of a feature ([c2ce9e8](https://github.com/front-factory/brigade/commit/c2ce9e861279707e7872b297cf642c4011b420e3))
+* **hooks:** declare a minimal interface module ([8ffa6a2](https://github.com/front-factory/brigade/commit/8ffa6a2d0fe7197d54af29047018389e8903410a))
+* **hooks:** draw the side pane of the feature ([5227aef](https://github.com/front-factory/brigade/commit/5227aeff465869f710be5d3839ff82baa6e1bf31))
+* **hooks:** dress the welcome, spinner and agent rows ([f792494](https://github.com/front-factory/brigade/commit/f79249474906b792e7798fc82faa30032a883832))
+* **hooks:** give the band colors and a progress bar ([1a817aa](https://github.com/front-factory/brigade/commit/1a817aabbd99f8ec82cf06c9f5ab95c63f04201e))
+* **hooks:** give the side pane its own colors and keys ([5189dca](https://github.com/front-factory/brigade/commit/5189dcae64b66ddfb26232801b97fe6d2959e34f))
+* **hooks:** open the side pane and add /brigade-board ([0dcb523](https://github.com/front-factory/brigade/commit/0dcb523ffbc9e3b04d0e9dbbe671be9d481ad9a0))
+* **hooks:** pick the feature to show among worktrees ([0ec583f](https://github.com/front-factory/brigade/commit/0ec583f1fea18549226f88769fc5b189aaaff319))
+* **hooks:** show the current feature above the prompt ([a4862cd](https://github.com/front-factory/brigade/commit/a4862cd0d272515adaae5181a174d942339a9b5b))
+* **hooks:** show the running role in the band ([c293a91](https://github.com/front-factory/brigade/commit/c293a911b65b9f64468590f801c9558e3491aab5))
+* **hooks:** write the text lines of the band ([69bdaca](https://github.com/front-factory/brigade/commit/69bdacab361ebe89526373da554a621e75fd65b8))
+
+### Bug Fixes
+
+* **hooks:** fill the side pane and soften its greys ([11f6bcd](https://github.com/front-factory/brigade/commit/11f6bcd57615832379c310770bf72fc616107317))
+* **hooks:** keep the band after a failed read ([456de72](https://github.com/front-factory/brigade/commit/456de72c8eb4712c667d762c2083814d7c2874b5))
+
 ## [2.1.0](https://github.com/front-factory/brigade/compare/v2.0.2...v2.1.0) (2027-01-01)
 
 ### Features
