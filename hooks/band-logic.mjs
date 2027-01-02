@@ -89,6 +89,8 @@ export function pickFeature(features, sessionBranch) {
 export const PALETTE = {
     brigade: 'warning',
     done: 'success',
+    secondary: 'inactive',
+    line: 'subtle',
     roles: {
         commis: 'planMode',
         'chef-de-partie': 'merged',
@@ -348,14 +350,22 @@ export function elapsed(ms) {
         : `${Math.floor(minutes / 60)}h ${two(minutes % 60)}m`;
 }
 
-const PANE_WIDTH = 48;
+const PANE_WIDTH = 80;
+
+// The width of the spec's example: wider, the stage gaps grow from its ones.
+const PANE_BASE = 48;
 
 // The rows of the pane that are not steps, its footer included.
 const PANE_FIXED = 20;
 
-const dim = (text) => ({
+const quiet = (text) => ({
     text,
-    dim: true
+    color: PALETTE.secondary
+});
+
+const faint = (text) => ({
+    text,
+    color: PALETTE.line
 });
 
 const amber = (text) => ({
@@ -379,10 +389,12 @@ function spread(left, right, width, least) {
 }
 
 function paneStages(current, width) {
-    const line = (gap) => stageParts(current, gap, (name) => `● ${name}`);
-    const wide = line('      ');
+    // The band dims a coming stage; the pane has its own grey.
+    const line = (gap) => stageParts(current, ' '.repeat(gap), (name) => `● ${name}`)
+        .map((part) => (part.dim ? quiet(part.text) : part));
+    const extra = Math.floor(Math.max(width - PANE_BASE, 0) / (STAGES.length - 1));
 
-    return size(wide) <= width ? wide : line('  ');
+    return size(line(6)) <= width ? line(6 + extra) : line(2);
 }
 
 function progressBar(progress, width) {
@@ -395,7 +407,7 @@ function progressBar(progress, width) {
             text: '━'.repeat(filled),
             color: PALETTE.brigade
         },
-        dim('─'.repeat(cells - filled)),
+        faint('─'.repeat(cells - filled)),
         plain(`  ${label}`)
     ];
 }
@@ -432,10 +444,10 @@ function stepLine({ done, title }, current, width) {
                 text: '✓',
                 color: PALETTE.done
             }),
-            dim(text)
+            quiet(text)
         ]
         : [
-            ...mark(dim('○')),
+            ...mark(quiet('○')),
             plain(text)
         ];
 }
@@ -452,7 +464,7 @@ function stepWindow(steps, building, width, rows) {
     const count = (arrow, value) => (value > 0
         ? [
             [
-                dim(`${arrow} ${value} more`)
+                quiet(`${arrow} ${value} more`)
             ]
         ]
         : []);
@@ -472,8 +484,8 @@ function roleLine(role, { agents, now }, width) {
 
     if (!run) {
         return [
-            dim(role),
-            dim(`${gap}Waiting`)
+            quiet(role),
+            quiet(`${gap}Waiting`)
         ];
     }
 
@@ -484,7 +496,7 @@ function roleLine(role, { agents, now }, width) {
         },
         plain(`${gap}${WORDS[role]}`)
     ], [
-        dim(elapsed(now - run.startTime))
+        quiet(elapsed(now - run.startTime))
     ], width, 2);
 }
 
@@ -505,7 +517,7 @@ export function paneLines(state, width, rows) {
             [],
             [],
             [
-                plain('Steps')
+                quiet('Steps')
             ],
             [],
             ...stepWindow(steps, stage.current === 'Build', inner, rows),
@@ -520,17 +532,17 @@ export function paneLines(state, width, rows) {
         spread([
             amber('Brigade')
         ], [
-            plain(`${branch}${more(others)}`)
+            quiet(`${branch}${more(others)}`)
         ], inner, 2),
         [
-            dim('─'.repeat(inner))
+            faint('─'.repeat(inner))
         ],
         [],
         paneStages(stage.current, inner),
         [],
         ...progress,
         [
-            plain('In the kitchen')
+            quiet('In the kitchen')
         ],
         [],
         ...Object.keys(WORDS).map((role) => roleLine(role, state, inner))

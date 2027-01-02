@@ -98,6 +98,8 @@ A side pane shows the same feature in more detail, in the terminal only:
 - The steps of `plan.md`: `✓` done, `●` and `now` on the current one during Build, `○` otherwise. When they do not fit, those around the current one, with the number hidden above and below.
 - The three roles: a running one with its word and the time since its run started (up to 10 s late), the others `Waiting`.
 
+The pane sits beside the transcript only under Claude Code's fullscreen rendering: run `/tui fullscreen` (`/tui classic` goes back); a maximized window is not enough.
+
 Opening and closing the pane:
 
 - It opens by itself once per session, without taking the keyboard, when a feature is first shown on the fullscreen layout. Claude Code draws it from 144 terminal columns, or from 110 once you have opened it before and not closed it since with Claude Code's close mark or `ctrl+x x` (the pane's `Close` does not count); below that it waits for a wider terminal. It never opens by itself on the main screen (tmux by default, `CLAUDE_CODE_NO_FLICKER=0`).

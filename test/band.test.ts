@@ -1047,14 +1047,14 @@ async function band($, clock, extra: Record<string, unknown> = { viewport: FULL 
     return found?.text
 }
 
-const board = ($) => $.command.run({
+const board = ($, isFullscreen = true) => $.command.run({
     command: 'brigade-board',
     args: '',
     origin: {
         kind: 'composer'
     },
     presentation: {
-        isFullscreen: true,
+        isFullscreen,
         columns: 80
     }
 })
@@ -1370,4 +1370,16 @@ test('a refused open makes /brigade-board say so', async ($, on) => {
     expect(await board($)).toEqual({
         text: 'Brigade pane could not be opened.'
     })
+})
+
+test('in the classic layout /brigade-board opens the pane and points to /tui fullscreen', async ($, on) => {
+    const { world, clock } = engine(on)
+
+    await start($)
+    await clock.settle()
+
+    expect(await board($, false)).toEqual({
+        text: 'Brigade pane opened above the prompt. For the side pane and mouse clicks, run /tui fullscreen.'
+    })
+    expect(world.opened.length).toBe(1)
 })

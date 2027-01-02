@@ -325,7 +325,7 @@ export function register(on) {
 
     on('command.run', {
         command: 'brigade-board'
-    }, async ($) => {
+    }, async ($, e) => {
         offered = true;
         asked = true;
         view = 'board';
@@ -345,7 +345,9 @@ export function register(on) {
         $.ui.invalidate('ui.render');
 
         return {
-            text: 'Brigade pane opened.'
+            text: e.presentation.isFullscreen
+                ? 'Brigade pane opened.'
+                : 'Brigade pane opened above the prompt. For the side pane and mouse clicks, run /tui fullscreen.'
         };
     });
 
