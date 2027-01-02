@@ -1,7 +1,7 @@
 // Pure logic of the band: no engine API and no node: import.
 
 // A step is a checkbox at column zero; indented ones are details.
-const STEP = /^- \[( |x)\]/gm;
+const STEP = /^- \[( |x)\](.*)$/gm;
 
 export function stage({ spec, plan, commis }) {
     if (spec === null) {
@@ -54,6 +54,16 @@ export function nextStep(plan) {
 
 export function title(spec) {
     return /^# +(\S.*)$/m.exec(spec)?.[1].trimEnd() ?? null;
+}
+
+// Every step of the plan, by its title without the number.
+export function planSteps(plan) {
+    return [
+        ...(plan ?? '').matchAll(STEP)
+    ].map((step) => ({
+        done: step[1] === 'x',
+        title: step[2].replace(/\s+/g, ' ').trim().replace(/^\d+\. /, '')
+    }));
 }
 
 export function folderName(branch) {
@@ -112,20 +122,28 @@ const codePoints = (text) => [
 
 const size = (line) => line.reduce((length, part) => length + codePoints(part.text).length, 0);
 
+const cut = (text, room) => (codePoints(text).length <= room
+    ? text
+    : `${codePoints(text).slice(0, Math.max(room - 1, 0)).join('')}…`);
+
+const filledCells = ({ ticked, total }, cells) => Math.floor((ticked * cells) / total);
+
 // The current Build carries its progress; the bar may be left out.
-function currentStage(name, { ticked, total }, bar) {
+function currentStage(name, progress, bar) {
+    const { ticked, total } = progress;
+
     if (name !== 'Build') {
         return `● ${name}`;
     }
 
-    const filled = Math.floor((ticked * CELLS) / total);
+    const filled = filledCells(progress, CELLS);
     const cells = bar ? `  ${'█'.repeat(filled)}${'░'.repeat(CELLS - filled)}` : '';
 
     return `● ${name}${cells} ${ticked}/${total}`;
 }
 
-function stagePart(name, index, progress, bar) {
-    const at = STAGES.indexOf(progress.current);
+function stagePart(name, index, current, label) {
+    const at = STAGES.indexOf(current);
 
     if (index < at) {
         return {
@@ -142,11 +160,25 @@ function stagePart(name, index, progress, bar) {
     }
 
     return {
-        text: currentStage(name, progress, bar),
+        text: label,
         color: PALETTE.brigade,
         bold: true
     };
 }
+
+// The four stages, `gap` apart; `label` gives the text of the current one.
+const stageParts = (current, gap, label) => STAGES.flatMap((name, index) => {
+    const part = stagePart(name, index, current, label(name));
+
+    return index === 0
+        ? [
+            part
+        ]
+        : [
+            plain(gap),
+            part
+        ];
+});
 
 function stageLine(branch, others, progress, bar) {
     return [
@@ -159,18 +191,7 @@ function stageLine(branch, others, progress, bar) {
         plain('  '),
         plain(`${branch}${more(others)}`),
         plain('     '),
-        ...STAGES.flatMap((name, index) => {
-            const part = stagePart(name, index, progress, bar);
-
-            return index === 0
-                ? [
-                    part
-                ]
-                : [
-                    plain('   '),
-                    part
-                ];
-        })
+        ...stageParts(progress.current, '   ', (name) => currentStage(name, progress, bar))
     ];
 }
 
@@ -189,10 +210,7 @@ function fitStageLine({ branch, others, stage }, width) {
         return bare;
     }
 
-    const name = codePoints(branch);
-    const short = `${name.slice(0, Math.max(name.length - over - 1, 0)).join('')}…`;
-
-    return stageLine(short, others, stage, false);
+    return stageLine(cut(branch, codePoints(branch).length - over), others, stage, false);
 }
 
 function agentLine({ type, description }, others) {
@@ -314,4 +332,209 @@ export function welcomeLines({ branch, others, stage, title, next }) {
         ...field('Stage', current === 'Build' ? `${current} ${ticked}/${total}` : current),
         ...field('Next', next)
     ];
+}
+
+export function elapsed(ms) {
+    const seconds = Math.floor(Math.max(ms, 0) / 1000);
+    const minutes = Math.floor(seconds / 60);
+    const two = (value) => String(value).padStart(2, '0');
+
+    if (minutes === 0) {
+        return `${seconds}s`;
+    }
+
+    return minutes < 60
+        ? `${minutes}m ${two(seconds % 60)}s`
+        : `${Math.floor(minutes / 60)}h ${two(minutes % 60)}m`;
+}
+
+const PANE_WIDTH = 48;
+
+// The rows of the pane that are not steps, its footer included.
+const PANE_FIXED = 20;
+
+const dim = (text) => ({
+    text,
+    dim: true
+});
+
+const amber = (text) => ({
+    text,
+    color: PALETTE.brigade,
+    bold: true
+});
+
+const strong = (text) => ({
+    text,
+    bold: true
+});
+
+// `right` ends at the width, at least `least` spaces after `left`.
+function spread(left, right, width, least) {
+    return [
+        ...left,
+        plain(' '.repeat(Math.max(width - size(left) - size(right), least))),
+        ...right
+    ];
+}
+
+function paneStages(current, width) {
+    const line = (gap) => stageParts(current, gap, (name) => `● ${name}`);
+    const wide = line('      ');
+
+    return size(wide) <= width ? wide : line('  ');
+}
+
+function progressBar(progress, width) {
+    const label = `${progress.ticked} of ${progress.total}`;
+    const cells = Math.max(width - label.length - 2, 0);
+    const filled = filledCells(progress, cells);
+
+    return [
+        {
+            text: '━'.repeat(filled),
+            color: PALETTE.brigade
+        },
+        dim('─'.repeat(cells - filled)),
+        plain(`  ${label}`)
+    ];
+}
+
+// A cut title keeps its `now` where there is room for both.
+function stepLine({ done, title }, current, width) {
+    const mark = (part) => [
+        part,
+        plain('  ')
+    ];
+    const room = width - 3;
+
+    if (current) {
+        const titleRoom = room - ' now'.length;
+
+        return titleRoom > 0
+            ? spread([
+                ...mark(amber('●')),
+                strong(cut(title, titleRoom))
+            ], [
+                amber('now')
+            ], width, 1)
+            : [
+                ...mark(amber('●')),
+                strong(title)
+            ];
+    }
+
+    const text = cut(title, Math.max(room, 1));
+
+    return done
+        ? [
+            ...mark({
+                text: '✓',
+                color: PALETTE.done
+            }),
+            dim(text)
+        ]
+        : [
+            ...mark(dim('○')),
+            plain(text)
+        ];
+}
+
+// The steps that fit in the pane, around the first unticked one, with what is hidden.
+function stepWindow(steps, building, width, rows) {
+    const next = steps.findIndex((step) => !step.done);
+    const anchor = next < 0 ? steps.length - 1 : next;
+    const room = rows - PANE_FIXED;
+    const shown = steps.length <= Math.max(room, 1) ? steps.length : Math.max(room - 2, 1);
+    const first = Math.min(Math.max(anchor - Math.floor(shown / 2), 0), steps.length - shown);
+    const hidden = steps.length - first - shown;
+
+    const count = (arrow, value) => (value > 0
+        ? [
+            [
+                dim(`${arrow} ${value} more`)
+            ]
+        ]
+        : []);
+
+    return [
+        ...count('↑', first),
+        ...steps.slice(first, first + shown)
+            .map((step, index) => stepLine(step, building && first + index === next, width)),
+        ...count('↓', hidden)
+    ];
+}
+
+// One line per role, with its latest run while one runs.
+function roleLine(role, { agents, now }, width) {
+    const run = agents.findLast((agent) => agent.type === `brigade:${role}`);
+    const gap = ' '.repeat(16 - role.length);
+
+    if (!run) {
+        return [
+            dim(role),
+            dim(`${gap}Waiting`)
+        ];
+    }
+
+    return spread([
+        {
+            text: role,
+            color: PALETTE.roles[role]
+        },
+        plain(`${gap}${WORDS[role]}`)
+    ], [
+        dim(elapsed(now - run.startTime))
+    ], width, 2);
+}
+
+// The side pane from its header to the roles; a blank row is an empty line.
+export function paneLines(state, width, rows) {
+    const inner = Math.min(width, PANE_WIDTH);
+
+    if (inner < 1) {
+        return [];
+    }
+
+    const { branch, others, stage, plan } = state;
+    const steps = planSteps(plan);
+
+    const progress = steps.length > 0
+        ? [
+            progressBar(stage, inner),
+            [],
+            [],
+            [
+                plain('Steps')
+            ],
+            [],
+            ...stepWindow(steps, stage.current === 'Build', inner, rows),
+            [],
+            []
+        ]
+        : [
+            []
+        ];
+
+    const lines = [
+        spread([
+            amber('Brigade')
+        ], [
+            plain(`${branch}${more(others)}`)
+        ], inner, 2),
+        [
+            dim('─'.repeat(inner))
+        ],
+        [],
+        paneStages(stage.current, inner),
+        [],
+        ...progress,
+        [
+            plain('In the kitchen')
+        ],
+        [],
+        ...Object.keys(WORDS).map((role) => roleLine(role, state, inner))
+    ];
+
+    return lines.map((line) => truncate(line, inner));
 }

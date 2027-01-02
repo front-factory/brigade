@@ -1,10 +1,11 @@
 // Hooks module of the plugin: the engine loads it and calls register().
 // It draws the progress of the current feature in a band above the prompt. It only reads.
-// It also adds a card under the welcome logo, sets the spinner's word and marks Brigade's agent rows.
+// It also draws the side pane, adds a card under the welcome logo, sets the spinner's word and marks Brigade's agent rows.
 // It runs with no Node and no DOM, and import() is refused.
 
 import {
-    PALETTE, bandLines, folderName, nextStep, pickFeature, spinnerWord, stage, title, welcomeLines, worktrees
+    PALETTE, bandLines, folderName, nextStep, paneLines, pickFeature, spinnerWord, stage, title, welcomeLines,
+    worktrees
 } from './band-logic.mjs';
 
 // The band's data, or null for no band.
@@ -126,7 +127,10 @@ async function readBand($) {
             plan,
             commis: agents.some((agent) => agent.type === 'brigade:commis')
         }),
-        agents
+        agents,
+        spec,
+        plan,
+        now: await $.clock.now()
     };
 }
 
@@ -162,15 +166,19 @@ async function refresh($) {
     }
 }
 
-// One Text per line, a nested one per segment.
+// One Text per line, a nested one per segment; an empty line keeps its row.
 function textLines(Text, lines) {
     return lines.map((line) => h(Text, {
         wrap: 'truncate-end'
-    }, ...line.map(({ text, color, bold, dim }) => h(Text, {
-        color,
-        bold,
-        dimColor: dim
-    }, text))));
+    }, ...(line.length > 0
+        ? line.map(({ text, color, bold, dim }) => h(Text, {
+            color,
+            bold,
+            dimColor: dim
+        }, text))
+        : [
+            ' '
+        ])));
 }
 
 export function register(on) {
@@ -228,6 +236,23 @@ export function register(on) {
         return h(Box, {
             flexDirection: 'column'
         }, ...textLines(Text, bandLines(state, e.props.bodyColumns)));
+    });
+
+    on('ui.render', {
+        component: 'Pane',
+        requestId: 'brigade'
+    }, ($, e, next) => {
+        if (e.surface !== 'terminal' || !state?.stage) {
+            return next(e);
+        }
+
+        const { Box, Text } = $.ui.resolve(e);
+        const lines = paneLines(state, e.props.bodyColumns - 2, e.props.scroll.bodyRows);
+
+        return h(Box, {
+            flexDirection: 'column',
+            paddingX: 1
+        }, ...textLines(Text, lines));
     });
 
     // The engine's logo stays, what Brigade adds comes under it.

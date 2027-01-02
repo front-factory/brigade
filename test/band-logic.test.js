@@ -4,9 +4,12 @@ import { test } from 'node:test';
 import {
     PALETTE,
     bandLines,
+    elapsed,
     folderName,
     nextStep,
+    paneLines,
     pickFeature,
+    planSteps,
     spinnerWord,
     stage,
     title,
@@ -726,4 +729,278 @@ test('welcomeLines without a feature is one line, and nothing without a branch',
         branch: '',
         stage: null
     }), []);
+});
+
+test('planSteps reads the checkboxes at column zero, without their number', () => {
+    const text = plan('- [x] 1. Sum the totals', '  - [ ] detail', '- [ ] 12. Average', '- [ ] Document');
+
+    const expected = [
+        {
+            done: true,
+            title: 'Sum the totals'
+        },
+        {
+            done: false,
+            title: 'Average'
+        },
+        {
+            done: false,
+            title: 'Document'
+        }
+    ];
+
+    assert.deepEqual(planSteps(text), expected);
+    assert.deepEqual(planSteps(text.replaceAll('\n', '\r\n')), expected);
+    assert.deepEqual(planSteps(null), []);
+});
+
+test('elapsed gives seconds, then minutes, then hours', () => {
+    assert.equal(elapsed(-5), '0s');
+    assert.equal(elapsed(42999), '42s');
+    assert.equal(elapsed(125000), '2m 05s');
+    assert.equal(elapsed(3720000), '1h 02m');
+});
+
+const NOW = 1000000;
+
+const run = (role, ago) => ({
+    type: `brigade:${role}`,
+    description: 'x',
+    startTime: NOW - ago
+});
+
+const ORDERS = [
+    '- [x] 1. Sum the order totals',
+    '- [ ] 2. Compute the average order',
+    '- [ ] 3. Document both functions'
+];
+
+const pane = (extra = {}) => ({
+    branch: 'feat/order-total',
+    others: 0,
+    stage: {
+        current: 'Build',
+        ticked: 1,
+        total: 3
+    },
+    plan: plan(...ORDERS),
+    agents: [
+        run('commis', 42000)
+    ],
+    now: NOW,
+    ...extra
+});
+
+const at = (current, ticked, total, extra) => pane({
+    stage: {
+        current,
+        ticked,
+        total
+    },
+    ...extra
+});
+
+const drawn = (state, width = 48, rows = 30) => joined(paneLines(state, width, rows));
+
+// The header of the spec has one space more than its other rows are wide.
+const PANE = [
+    'Brigade                         feat/order-total',
+    '────────────────────────────────────────────────',
+    '',
+    '✓ Spec      ✓ Plan      ● Build      ○ Review',
+    '',
+    '━━━━━━━━━━━━━───────────────────────────  1 of 3',
+    '',
+    '',
+    'Steps',
+    '',
+    '✓  Sum the order totals',
+    '●  Compute the average order                 now',
+    '○  Document both functions',
+    '',
+    '',
+    'In the kitchen',
+    '',
+    'commis          Cooking                      42s',
+    'chef-de-partie  Waiting',
+    'aboyeur         Waiting'
+];
+
+test('paneLines gives the pane of the spec, never wider than 48', () => {
+    assert.deepEqual(drawn(pane()), PANE);
+    assert.deepEqual(drawn(pane(), 90), PANE);
+    assert.deepEqual(paneLines(pane(), 48, 30)[2], []);
+});
+
+test('paneLines colors from the palette', () => {
+    const lines = paneLines(pane(), 48, 30);
+
+    for (const text of [
+        'Brigade',
+        '● Build'
+    ]) {
+        assert.equal(segment(lines, text).color, PALETTE.brigade, text);
+        assert.equal(segment(lines, text).bold, true, text);
+    }
+
+    assert.equal(segment(lines, '✓ Spec').color, PALETTE.done);
+    assert.equal(segment(lines, '○ Review').dim, true);
+    assert.equal(segment(lines, '━'.repeat(13)).color, PALETTE.brigade);
+    assert.equal(segment(lines, '─'.repeat(27)).dim, true);
+    assert.equal(segment(lines, '✓').color, PALETTE.done);
+    assert.equal(segment(lines, 'Sum the order totals').dim, true);
+    assert.equal(segment(lines, '●').color, PALETTE.brigade);
+    assert.equal(segment(lines, 'Compute the average order').color, undefined);
+    assert.equal(segment(lines, 'Compute the average order').bold, true);
+    assert.equal(segment(lines, 'now').color, PALETTE.brigade);
+    assert.equal(segment(lines, '○').dim, true);
+    assert.equal(segment(lines, 'commis').color, PALETTE.roles.commis);
+    assert.equal(lines[18].every((part) => part.dim && !part.color), true);
+    assert.equal(lines[19].every((part) => part.dim && !part.color), true);
+});
+
+test('paneLines gives each role its verb, and the latest run of a role wins', () => {
+    const lines = paneLines(pane({
+        agents: [
+            run('commis', 3720000),
+            run('chef-de-partie', 125000),
+            run('aboyeur', 5000),
+            run('commis', 7000),
+            {
+                type: 'Explore',
+                description: 'x',
+                startTime: NOW
+            }
+        ]
+    }), 48, 30);
+
+    assert.deepEqual(joined(lines).slice(-3), [
+        'commis          Cooking                       7s',
+        'chef-de-partie  Tasting                   2m 05s',
+        'aboyeur         Calling the pass              5s'
+    ]);
+
+    assert.equal(segment(lines, 'chef-de-partie').color, PALETTE.roles['chef-de-partie']);
+    assert.equal(segment(lines, 'aboyeur').color, PALETTE.roles.aboyeur);
+});
+
+test('paneLines counts the other features', () => {
+    assert.equal(drawn(pane({
+        others: 2
+    }))[0], 'Brigade                      feat/order-total +2');
+});
+
+test('paneLines has no current step outside Build', () => {
+    const open = plan('- [ ] 1. a', '- [ ] 2. b');
+    const closed = plan('- [x] 1. a', '- [x] 2. b');
+
+    assert.deepEqual(drawn(at('Plan', 0, 2, {
+        plan: open
+    })).slice(10, 12), [
+        '○  a',
+        '○  b'
+    ]);
+
+    assert.deepEqual(drawn(at('Review', 2, 2, {
+        plan: closed
+    })).slice(10, 12), [
+        '✓  a',
+        '✓  b'
+    ]);
+});
+
+test('paneLines without a step has no bar and no Steps section', () => {
+    for (const state of [
+        at('Spec', 0, 0, {
+            plan: null
+        }),
+        at('Plan', 0, 0, {
+            plan: plan('Nothing yet')
+        })
+    ]) {
+        assert.deepEqual(drawn(state).slice(4), [
+            '',
+            '',
+            'In the kitchen',
+            '',
+            ...PANE.slice(-3)
+        ]);
+    }
+});
+
+// Twelve steps, the one at `current` (from 1) being the first unticked.
+const twelve = (current, rows) => {
+    const steps = Array.from({
+        length: 12
+    }, (_, i) => `- [${i < current - 1 ? 'x' : ' '}] ${i + 1}. Step ${i + 1}`);
+
+    const lines = drawn(at('Build', current - 1, 12, {
+        plan: plan(...steps)
+    }), 48, rows);
+
+    return lines.slice(lines.indexOf('Steps') + 2, lines.indexOf('In the kitchen') - 2)
+        .map((line) => line.replace(/ +now$/, ' now'));
+};
+
+test('paneLines windows the steps around the current one', () => {
+    assert.deepEqual(twelve(8, 27), [
+        '↑ 5 more',
+        '✓  Step 6',
+        '✓  Step 7',
+        '●  Step 8 now',
+        '○  Step 9',
+        '○  Step 10',
+        '↓ 2 more'
+    ]);
+
+    assert.deepEqual(twelve(1, 27), [
+        '●  Step 1 now',
+        '○  Step 2',
+        '○  Step 3',
+        '○  Step 4',
+        '○  Step 5',
+        '↓ 7 more'
+    ]);
+
+    assert.deepEqual(twelve(12, 27), [
+        '↑ 7 more',
+        '✓  Step 8',
+        '✓  Step 9',
+        '✓  Step 10',
+        '✓  Step 11',
+        '●  Step 12 now'
+    ]);
+
+    assert.deepEqual(twelve(8, 5), [
+        '↑ 7 more',
+        '●  Step 8 now',
+        '↓ 4 more'
+    ]);
+
+    assert.equal(twelve(8, 32).length, 12);
+    // Nine steps reach the last one: one count line only.
+    assert.equal(twelve(8, 31).length, 10);
+});
+
+test('paneLines shrinks the stage gaps, then cuts the lines', () => {
+    assert.equal(drawn(pane(), 40)[3], '✓ Spec  ✓ Plan  ● Build  ○ Review');
+
+    for (const width of [
+        40,
+        30,
+        10,
+        1,
+        0
+    ]) {
+        for (const line of drawn(pane(), width)) {
+            assert.ok([
+                ...line
+            ].length <= width, `${width}: ${line}`);
+        }
+    }
+
+    assert.equal(drawn(pane(), 30)[11], '●  Compute the average or… now');
+    assert.equal(drawn(pane(), 30)[10], '✓  Sum the order totals');
+    assert.equal(drawn(pane(), 10)[11], '●  Co… now');
+    assert.equal(drawn(pane(), 10)[10], '✓  Sum th…');
 });

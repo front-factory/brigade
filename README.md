@@ -91,6 +91,12 @@ The same module dresses three of the engine's drawings, in the terminal only. Th
 - The spinner's word, while a feature is shown: "Cooking" (commis), "Tasting" (chef de partie), "Calling the pass" (aboyeur) or "Running the kitchen" (no Brigade subagent). Time, tokens and state messages stay as they are.
 - A mark in the role's color beside the row of each `brigade:*` agent, which keeps its text and behavior.
 
+A side pane shows the same feature in more detail, in the terminal only:
+
+- The branch (with `+N`), the four stages, and a bar with the ticked steps of the plan (`1 of 3`).
+- The steps of `plan.md`: `✓` done, `●` and `now` on the current one during Build, `○` otherwise. When they do not fit, those around the current one, with the number hidden above and below.
+- The three roles: a running one with its word and the time since its run started (up to 10 s late), the others `Waiting`.
+
 Your theme, messages, tool results, status line and permission dialogs, and the rows of other agents, stay untouched. Any error or missing data: the engine's own drawing.
 
 ```

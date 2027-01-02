@@ -43,6 +43,7 @@ function engine(on) {
         exitCode: 0,
         delay: 0,
         runs: 0,
+        reads: 0,
         // What `$.agent.list()` answers, and the id the next spawn gets.
         agents: [] as Record<string, unknown>[],
         spawned: 'a1' as string | null,
@@ -106,6 +107,7 @@ function engine(on) {
         }
     })
     on('fs.read', (_, e) => {
+        world.reads += 1
         check('fs.read', e.path)
 
         return {
@@ -881,4 +883,102 @@ test('mounting and redrawing read nothing and run no git', async ($, on) => {
     }
 
     expect(world.runs).toBe(before)
+})
+
+const PANE = {
+    plugin: 'brigade',
+    surface: 'terminal',
+    component: 'Pane',
+    requestId: 'brigade',
+    props: {
+        title: 'Brigade',
+        isFocused: false,
+        bodyColumns: 50,
+        placement: 'dock',
+        scroll: {
+            offset: 0,
+            bodyRows: 30
+        },
+        view: {}
+    }
+} as const
+
+// The rows of the pane: its outermost Texts.
+async function paneRows($) {
+    const ui = await $.ui.mount(PANE)
+    const found = await ui.findAll({
+        type: 'Text'
+    })
+
+    await ui.unmount()
+
+    return found.map((item) => item.text)
+}
+
+test('the pane shows the feature, and the time of a run grows', async ($, on) => {
+    const { world, clock } = engine(on)
+
+    world.agents = [
+        agent('a1', 'Add the CSV serializer', clock.now())
+    ]
+    await start($)
+    await clock.settle()
+
+    const rows = await paneRows($)
+
+    expect(rows).toContain('✓ Spec      ✓ Plan      ● Build      ○ Review')
+    expect(rows).toContain('●  Step                                      now')
+    expect(rows).toContain('commis          Cooking                       0s')
+    expect(rows).toContain('aboyeur         Waiting')
+    expect(rows).toContain(' ')
+
+    const ui = await $.ui.mount(PANE)
+    const box = (await ui.findAll({
+        type: 'Box'
+    })).find((item) => item.props.paddingX !== undefined)
+
+    expect(box?.props.paddingX).toBe(1)
+    expect(box?.props.flexDirection).toBe('column')
+    await ui.unmount()
+
+    await clock.advance(20000)
+
+    expect(await paneRows($)).toContain('commis          Cooking                      20s')
+})
+
+test('mounting and redrawing the pane reads nothing', async ($, on) => {
+    const { world, clock } = engine(on)
+
+    await start($)
+    await clock.settle()
+    const before = [world.runs, world.reads]
+
+    await paneRows($)
+    await paneRows($)
+
+    expect(before[1]).toBeGreaterThan(0)
+    expect([world.runs, world.reads]).toEqual(before)
+})
+
+test('no feature, or another surface, leaves the pane to the engine', async ($, on) => {
+    const { world, clock } = engine(on)
+
+    await start($)
+    await clock.settle()
+
+    const ui = await $.ui.mount({
+        ...PANE,
+        surface: 'desktop'
+    })
+
+    expect((await ui.findAll({
+        type: 'Text'
+    })).map((item) => item.text)).toEqual(['engine'])
+    await ui.unmount()
+
+    world.files = {}
+    await endTurn($)
+    await clock.settle()
+
+    expect(await paneRows($)).toEqual(['engine'])
 })

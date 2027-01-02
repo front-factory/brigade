@@ -19,8 +19,8 @@ Layout:
   - `session-start.mjs`: injects the bootstrap and the project context.
   - `git-guard.mjs`: PreToolUse on Bash, allows, asks or denies git commands.
   - `edit-guard.mjs`: PreToolUse on Edit, Write, MultiEdit and NotebookEdit, keeps the main session out of the code.
-  - `band.mjs`: hooks module, reads through the engine API and draws the band, the welcome card, the spinner word and the agent mark.
-  - `band-logic.mjs`: pure logic of the module (stage, feature choice, lines of the band and of the card, spinner word, palette).
+  - `band.mjs`: hooks module, reads through the engine API and draws the band, the side pane, the welcome card, the spinner word and the agent mark.
+  - `band-logic.mjs`: pure logic of the module (stage, feature choice, lines of the band and of the card, layout of the side pane, spinner word, palette).
 - `test/`: `node:test` suites, and one plugin test:
   - `agents.test.js`: agent frontmatter and key phrases.
   - `band-logic.test.js`: the band's logic.
