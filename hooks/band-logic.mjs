@@ -85,16 +85,29 @@ export function pickFeature(features, sessionBranch) {
     };
 }
 
-// The only place with color names: theme keys, so they follow the person's theme.
+// The colors of all but the pane's board: theme keys, so they follow the person's theme.
 export const PALETTE = {
     brigade: 'warning',
     done: 'success',
-    secondary: 'inactive',
-    line: 'subtle',
     roles: {
         commis: 'planMode',
         'chef-de-partie': 'merged',
         aboyeur: 'bashBorder'
+    }
+};
+
+// The board of the pane paints its background and every text, so a light theme changes nothing.
+export const BOARD = {
+    background: '#1b1b19',
+    brigade: '#f2b33d',
+    done: '#7fc97a',
+    text: '#e9e6de',
+    secondary: '#85827a',
+    line: '#3a3935',
+    roles: {
+        commis: '#56b6c2',
+        'chef-de-partie': '#b48ce8',
+        aboyeur: '#ee7fa5'
     }
 };
 
@@ -144,13 +157,13 @@ function currentStage(name, progress, bar) {
     return `● ${name}${cells} ${ticked}/${total}`;
 }
 
-function stagePart(name, index, current, label) {
+function stagePart(name, index, current, label, colors) {
     const at = STAGES.indexOf(current);
 
     if (index < at) {
         return {
             text: `✓ ${name}`,
-            color: PALETTE.done
+            color: colors.done
         };
     }
 
@@ -163,14 +176,14 @@ function stagePart(name, index, current, label) {
 
     return {
         text: label,
-        color: PALETTE.brigade,
+        color: colors.brigade,
         bold: true
     };
 }
 
 // The four stages, `gap` apart; `label` gives the text of the current one.
-const stageParts = (current, gap, label) => STAGES.flatMap((name, index) => {
-    const part = stagePart(name, index, current, label(name));
+const stageParts = (current, gap, label, colors = PALETTE) => STAGES.flatMap((name, index) => {
+    const part = stagePart(name, index, current, label(name), colors);
 
     return index === 0
         ? [
@@ -355,23 +368,22 @@ const PANE_WIDTH = 80;
 // The width of the spec's example: wider, the stage gaps grow from its ones.
 const PANE_BASE = 48;
 
-// The rows of the pane that are not steps, its footer included.
-const PANE_FIXED = 20;
+// The rows of the pane that are not steps, its top row and its footer included.
+const PANE_FIXED = 21;
 
 const quiet = (text) => ({
     text,
-    color: PALETTE.secondary
+    color: BOARD.secondary
 });
 
 const faint = (text) => ({
     text,
-    color: PALETTE.line
+    color: BOARD.line
 });
 
 const amber = (text) => ({
     text,
-    color: PALETTE.brigade,
-    bold: true
+    color: BOARD.brigade
 });
 
 const strong = (text) => ({
@@ -390,7 +402,7 @@ function spread(left, right, width, least) {
 
 function paneStages(current, width) {
     // The band dims a coming stage; the pane has its own grey.
-    const line = (gap) => stageParts(current, ' '.repeat(gap), (name) => `● ${name}`)
+    const line = (gap) => stageParts(current, ' '.repeat(gap), (name) => `● ${name}`, BOARD)
         .map((part) => (part.dim ? quiet(part.text) : part));
     const extra = Math.floor(Math.max(width - PANE_BASE, 0) / (STAGES.length - 1));
 
@@ -403,11 +415,8 @@ function progressBar(progress, width) {
     const filled = filledCells(progress, cells);
 
     return [
-        {
-            text: '━'.repeat(filled),
-            color: PALETTE.brigade
-        },
-        faint('─'.repeat(cells - filled)),
+        amber('━'.repeat(filled)),
+        faint('━'.repeat(cells - filled)),
         plain(`  ${label}`)
     ];
 }
@@ -442,7 +451,7 @@ function stepLine({ done, title }, current, width) {
         ? [
             ...mark({
                 text: '✓',
-                color: PALETTE.done
+                color: BOARD.done
             }),
             quiet(text)
         ]
@@ -492,7 +501,7 @@ function roleLine(role, { agents, now }, width) {
     return spread([
         {
             text: role,
-            color: PALETTE.roles[role]
+            color: BOARD.roles[role]
         },
         plain(`${gap}${WORDS[role]}`)
     ], [
@@ -530,7 +539,10 @@ export function paneLines(state, width, rows) {
 
     const lines = [
         spread([
-            amber('Brigade')
+            {
+                ...amber('Brigade'),
+                bold: true
+            }
         ], [
             quiet(`${branch}${more(others)}`)
         ], inner, 2),
@@ -548,7 +560,11 @@ export function paneLines(state, width, rows) {
         ...Object.keys(WORDS).map((role) => roleLine(role, state, inner))
     ];
 
-    return lines.map((line) => truncate(line, inner));
+    // What has no color yet, the ellipsis of a cut line too, is the normal text.
+    return lines.map((line) => truncate(line, inner).map((part) => ({
+        color: BOARD.text,
+        ...part
+    })));
 }
 
 // The band's one line while the pane is drawn: the stage and the latest brigade role.

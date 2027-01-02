@@ -1,5 +1,7 @@
 import { test, expect, mock } from 'claude-code/testing'
 
+import { register } from '../hooks/band.mjs'
+
 const BAND = {
     plugin: 'brigade',
     surface: 'terminal',
@@ -985,6 +987,302 @@ test('the pane shows the feature, and the time of a run grows', async ($, on) =>
     expect(await paneRows($)).toContain('commis          Cooking                      20s')
 })
 
+// The board's own Box: the one that paints.
+const painted = async (ui) => (await ui.findAll({
+    type: 'Box'
+})).filter((item) => item.props.backgroundColor !== undefined)
+
+test('the board paints the whole body of the docked pane', async ($, on) => {
+    const { clock } = engine(on)
+
+    await start($)
+    await clock.settle()
+
+    const ui = await $.ui.mount(PANE)
+    const boxes = await painted(ui)
+
+    expect(boxes.length).toBe(1)
+    expect(boxes[0].props.backgroundColor).toBe('#1b1b19')
+    expect(boxes[0].props.width).toBe(50)
+    expect(boxes[0].props.minHeight).toBe(30)
+    expect(boxes[0].props.paddingTop).toBe(1)
+    await ui.unmount()
+})
+
+test('above the prompt the board paints the height of its content', async ($, on) => {
+    const { clock } = engine(on)
+
+    await start($)
+    await clock.settle()
+
+    const ui = await $.ui.mount({
+        ...PANE,
+        props: {
+            ...PANE.props,
+            placement: 'inline'
+        }
+    })
+    const boxes = await painted(ui)
+
+    expect(boxes.length).toBe(1)
+    expect(boxes[0].props.width).toBe(50)
+    expect(boxes[0].props.minHeight).toBeUndefined()
+    await ui.unmount()
+})
+
+test('a file view and the pane without a feature paint nothing', async ($, on) => {
+    const { world, clock } = engine(on)
+
+    await start($)
+    await clock.settle()
+
+    const ui = await $.ui.mount(PANE)
+
+    await ui.press({
+        key: 'plan'
+    })
+    expect((await painted(ui)).length).toBe(0)
+    await ui.unmount()
+
+    await board($)
+    world.files = {}
+    await endTurn($)
+    await clock.settle()
+
+    const empty = await $.ui.mount(PANE)
+
+    expect((await painted(empty)).length).toBe(0)
+    await empty.unmount()
+})
+
+test('the buttons of the board have its text color and keep their label', async ($, on) => {
+    const { clock } = engine(on)
+
+    await start($)
+    await clock.settle()
+
+    const ui = await $.ui.mount(PANE)
+    const buttons = await ui.findAll({
+        type: 'Button'
+    })
+
+    expect(buttons.map((item) => item.props.label)).toEqual(['Plan', 'Spec', 'Close'])
+    expect(buttons.map((item) => item.text)).toEqual(['Plan  p', 'Spec  s', 'Close'])
+    expect(buttons.some((item) => item.props.hotkey !== undefined)).toBe(false)
+
+    for (const [text, color] of [['Plan', '#e9e6de'], ['  p', '#85827a'], ['Spec', '#e9e6de'], ['  s', '#85827a'], ['Close', '#e9e6de']]) {
+        expect((await ui.find({
+            type: 'Text',
+            text: new RegExp(`^${text}$`)
+        }))?.props.color).toBe(color)
+    }
+
+    await ui.press({
+        key: 'plan'
+    })
+
+    const back = await ui.find({
+        key: 'back'
+    })
+
+    expect(back?.text).toBe('Back  b')
+    expect(back?.props.label).toBe('Back')
+    expect(back?.props.hotkey).toBeUndefined()
+
+    const key = await ui.find({
+        type: 'Text',
+        text: /^  b$/
+    })
+
+    expect(key?.props.dimColor).toBe(true)
+    expect(key?.props.color).toBeUndefined()
+    await ui.unmount()
+})
+
+// The kit cannot raise `ui.key`: the hook is called by hand, on a module whose engine is this object.
+async function paneKeys({ feature = true, planned = true } = {}) {
+    const hooks = []
+
+    register((event, ...rest) => hooks.push({
+        event,
+        matcher: rest.length > 1 ? rest[0] : undefined,
+        run: rest.at(-1)
+    }))
+
+    const found = (path) => feature && path.startsWith('/repo-csv/') && (planned || !path.endsWith('plan.md'))
+    const ui = {
+        broken: false,
+        redraws: 0
+    }
+    const $ = {
+        session: {
+            cwd: async () => '/repo'
+        },
+        command: {
+            register: async () => {}
+        },
+        process: {
+            run: async ([, name]) => ({
+                exitCode: 0,
+                stdout: name === 'worktree' ? PORCELAIN : 'main'
+            })
+        },
+        fs: {
+            exists: async (path) => found(path),
+            read: async (path) => (path.endsWith('plan.md') ? plan(3) : '# Spec'),
+            stat: async () => ({
+                mtimeMs: 1
+            })
+        },
+        agent: {
+            list: async () => []
+        },
+        clock: {
+            now: async () => 0,
+            every: () => ({
+                cancel: () => {}
+            })
+        },
+        ui: {
+            open: async () => {},
+            close: async () => {},
+            invalidate: () => {
+                if (ui.broken) {
+                    throw new Error('broken')
+                }
+
+                ui.redraws += 1
+            }
+        }
+    }
+
+    const settle = async () => {
+        for (let i = 0; i < 100; i += 1) {
+            await null
+        }
+    }
+
+    // The module is shared by these tests: the command puts it back on the board.
+    await hooks.find((hook) => hook.event === 'command.run').run($, {
+        presentation: {}
+    })
+    await hooks.find((hook) => hook.event === 'session.start').run($, {}, async () => ({}))
+    await settle()
+
+    const hook = hooks.find((item) => item.event === 'ui.key')
+
+    return {
+        matcher: hook?.matcher,
+        ui,
+        // Whether the pane used the key; else the engine got it, as pressed.
+        press: async (key, extra = {}) => {
+            const event = {
+                component: 'Pane',
+                requestId: 'brigade',
+                key,
+                ...extra
+            }
+            const passed = []
+
+            const answer = await hook.run($, event, async (e) => {
+                passed.push(e)
+
+                return {}
+            })
+
+            expect(answer).toEqual({})
+
+            if (passed.length > 0) {
+                expect(passed).toEqual([event])
+            }
+
+            return passed.length === 0
+        }
+    }
+}
+
+test('only p, s and b of the focused pane reach the plugin', async () => {
+    const { matcher } = await paneKeys()
+
+    expect(matcher).toEqual({
+        component: 'Pane',
+        requestId: 'brigade',
+        key: ['p', 's', 'b']
+    })
+})
+
+test('p and s open a file from the board, b comes back', async () => {
+    const { press, ui } = await paneKeys()
+    const before = ui.redraws
+
+    expect(await press('b')).toBe(false)
+    expect(ui.redraws).toBe(before)
+
+    expect(await press('p')).toBe(true)
+    expect(ui.redraws).toBe(before + 1)
+    expect(await press('p')).toBe(false)
+    expect(await press('s')).toBe(false)
+    expect(await press('b')).toBe(true)
+
+    expect(await press('s')).toBe(true)
+    expect(await press('b')).toBe(true)
+    expect(await press('b')).toBe(false)
+})
+
+test('a key with a modifier, or of a button not drawn, goes to the engine', async () => {
+    const board = await paneKeys()
+
+    expect(await board.press('p', {
+        ctrl: true
+    })).toBe(false)
+    expect(await board.press('s', {
+        meta: true
+    })).toBe(false)
+
+    const unplanned = await paneKeys({
+        planned: false
+    })
+
+    expect(await unplanned.press('p')).toBe(false)
+    expect(await unplanned.press('s')).toBe(true)
+
+    const empty = await paneKeys({
+        feature: false
+    })
+
+    expect(await empty.press('s')).toBe(false)
+})
+
+test('an error in the key hook leaves the key to the engine', async () => {
+    const { press, ui } = await paneKeys()
+
+    ui.broken = true
+
+    expect(await press('p')).toBe(false)
+})
+
+for (const [bodyColumns, gap] of [[33, 6], [32, 2]]) {
+    test(`at ${bodyColumns} columns the buttons are ${gap} spaces apart`, async ($, on) => {
+        const { clock } = engine(on)
+
+        await start($)
+        await clock.settle()
+
+        const ui = await $.ui.mount({
+            ...PANE,
+            props: {
+                ...PANE.props,
+                bodyColumns
+            }
+        })
+
+        expect((await ui.findAll({
+            type: 'Box'
+        })).find((item) => item.props.flexDirection === 'row')?.props.gap).toBe(gap)
+        await ui.unmount()
+    })
+}
+
 test('mounting and redrawing the pane reads nothing', async ($, on) => {
     const { world, clock } = engine(on)
 
@@ -1263,7 +1561,7 @@ for (const [name, panes, broken] of [
 
 const keys = async (ui) => (await ui.findAll({
     type: 'Button'
-})).map((item) => item.props.hotkey ?? item.props.role)
+})).map((item) => item.key)
 
 const markdown = async (ui) => (await ui.find({
     type: 'Markdown'
@@ -1279,7 +1577,7 @@ test('the pane shows plan.md and spec.md as last read, and comes back', async ($
     const before = [world.runs, world.reads]
     const ui = await $.ui.mount(PANE)
 
-    expect(await keys(ui)).toEqual(['p', 's', 'dismiss'])
+    expect(await keys(ui)).toEqual(['plan', 'spec', 'close'])
     expect(await markdown(ui)).toBeUndefined()
 
     await ui.press({
@@ -1287,7 +1585,7 @@ test('the pane shows plan.md and spec.md as last read, and comes back', async ($
     })
 
     expect(await markdown(ui)).toBe(plan(3))
-    expect(await keys(ui)).toEqual(['b', 'dismiss'])
+    expect(await keys(ui)).toEqual(['back', 'close'])
     expect(await ui.find({
         type: 'Text',
         text: /^Brigade  plan\.md$/
@@ -1327,7 +1625,7 @@ test('the command shows the board again after a file view', async ($, on) => {
     await clock.settle()
 
     expect(await markdown(ui)).toBeUndefined()
-    expect(await keys(ui)).toEqual(['p', 's', 'dismiss'])
+    expect(await keys(ui)).toEqual(['plan', 'spec', 'close'])
     await ui.unmount()
 })
 
@@ -1340,7 +1638,7 @@ test('without plan.md the pane has no Plan button', async ($, on) => {
 
     const ui = await $.ui.mount(PANE)
 
-    expect(await keys(ui)).toEqual(['s', 'dismiss'])
+    expect(await keys(ui)).toEqual(['spec', 'close'])
     await ui.unmount()
 })
 

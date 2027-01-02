@@ -5,7 +5,7 @@
 // It runs with no Node and no DOM, and import() is refused.
 
 import {
-    PALETTE, bandLines, compactLine, fileText, folderName, nextStep, paneLines, pickFeature, spinnerWord, stage,
+    BOARD, PALETTE, bandLines, compactLine, fileText, folderName, nextStep, paneLines, pickFeature, spinnerWord, stage,
     title, welcomeLines, worktrees
 } from './band-logic.mjs';
 
@@ -208,6 +208,28 @@ async function paneDrawn($) {
     }
 }
 
+// A file gone since it was opened leaves the board.
+function openFile() {
+    return view === 'board' ? null : state[view];
+}
+
+// What a key of the pane shows, or null where no button for it is drawn.
+function keyView(key) {
+    if (!state?.stage) {
+        return null;
+    }
+
+    if (openFile() !== null) {
+        return key === 'b' ? 'board' : null;
+    }
+
+    if (key === 'p') {
+        return state.plan === null ? null : 'plan';
+    }
+
+    return key === 's' ? 'spec' : null;
+}
+
 function show($, next) {
     view = next;
     $.ui.invalidate('ui.render');
@@ -383,28 +405,24 @@ export function register(on) {
             ]));
         }
 
-        const button = (key, label, props) => h(Button, {
+        const button = (key, label, props, ...children) => h(Button, {
             key,
             label,
             plain: true,
             ...props
-        });
+        }, ...children);
 
-        const footer = (...buttons) => h(Box, {
+        const footer = (gap, ...buttons) => h(Box, {
             flexDirection: 'row',
-            gap: 4,
+            gap,
             marginTop: 2
-        }, ...buttons, button('close', 'Close', {
+        }, ...buttons);
+
+        const dismiss = {
             role: 'dismiss',
             onPress: () => closePane($)
-        }));
-
-        const file = (key, label, hotkey) => button(key, label, {
-            hotkey,
-            onPress: () => show($, key)
-        });
-        // A file gone since it was opened leaves the board.
-        const shown = view === 'board' ? null : state[view];
+        };
+        const shown = openFile();
 
         if (shown !== null) {
             return column(...textLines(Text, [
@@ -420,19 +438,67 @@ export function register(on) {
                 marginTop: 1
             }, h(Markdown, {
                 text: fileText(shown)
-            })), footer(button('back', 'Back', {
-                hotkey: 'b',
+            })), footer(4, button('back', 'Back', {
                 onPress: () => show($, 'board')
-            })));
+            }, 'Back', h(Text, {
+                dimColor: true
+            }, '  b')), button('close', 'Close', dismiss)));
         }
 
-        const lines = paneLines(state, e.props.bodyColumns - 2, e.props.scroll.bodyRows);
+        const { bodyColumns, placement, scroll } = e.props;
+        const width = bodyColumns - 2;
 
-        return column(...textLines(Text, lines), footer(...(state.plan === null
+        // The label is drawn by a child: a Button has no color prop.
+        const colored = (text, color = BOARD.text) => h(Text, {
+            color
+        }, text);
+
+        // Its key comes from `ui.key`: the engine draws a `hotkey` before the label, `p: Plan`.
+        const file = (key, label, letter) => button(key, label, {
+            onPress: () => show($, key)
+        }, colored(label), colored(`  ${letter}`, BOARD.secondary));
+
+        // Three buttons, `Plan  p`, `Spec  s` and `Close`, with their two gaps.
+        const gap = width >= 7 + 6 + 7 + 6 + 5 ? 6 : 2;
+
+        // Docked, the background fills the body; above the prompt the frame fits the content.
+        return h(Box, {
+            flexDirection: 'column',
+            width: bodyColumns,
+            minHeight: placement === 'inline' ? undefined : scroll.bodyRows,
+            paddingX: 1,
+            paddingTop: 1,
+            backgroundColor: BOARD.background
+        }, ...textLines(Text, paneLines(state, width, scroll.bodyRows)), footer(gap, ...(state.plan === null
             ? []
             : [
                 file('plan', 'Plan', 'p')
-            ]), file('spec', 'Spec', 's')));
+            ]), file('spec', 'Spec', 's'), button('close', 'Close', dismiss, colored('Close'))));
+    });
+
+    // Raised only while the pane holds the keyboard; the keys not named here never come.
+    on('ui.key', {
+        component: 'Pane',
+        requestId: 'brigade',
+        key: [
+            'p',
+            's',
+            'b'
+        ]
+    }, ($, e, next) => {
+        try {
+            const target = e.ctrl || e.meta ? null : keyView(e.key);
+
+            if (target !== null) {
+                show($, target);
+
+                return {};
+            }
+        } catch {
+            // The engine gets the key.
+        }
+
+        return next(e);
     });
 
     // The engine's logo stays, what Brigade adds comes under it.

@@ -159,6 +159,7 @@ Headless sessions in a disposable project (one commit before and after, `src/app
 - step 7: line 2 reads `$.agent.list()` (`type`, `description`, `status` pending, running or waiting, latest `startTime` last) instead of a module `Map`: one source for new, resumed, background and nested runs. Refreshes come from `agent.spawn`, `turn.start` with `agentId` (a woken subagent, or one not listed yet at its spawn) and `turn.complete`; a set of ended ids hides a run the list still calls running, until it starts again. If wrong: a live session shows a missing or stale line 2 and the module goes back to tracking runs itself. Costs accepted: a failing `$.agent.list()` also hides line 1, and a run stopped without `turn.complete` stays shown up to 10 s.
 - step 12: `offered` and `asked` stay module variables. If wrong: after a reload of the module in the middle of a session, a closed pane opens once more, and a pane opened by command may close when no feature is found; `$.state` would keep them.
 - step 13, first live look: the pane fills up to 80 columns, has three greys from theme keys, and /brigade-board points to /tui fullscreen in the classic layout.
+- step 13, second live look: the board paints its own background and the mockup's exact colors instead of theme keys. If wrong: it stays dark on a light theme.
 
 ### Live result of the plain band (reported before step 9)
 

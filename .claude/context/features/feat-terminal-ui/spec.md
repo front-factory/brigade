@@ -17,7 +17,7 @@ Show the progress of the current feature in the Claude Code terminal, in a side 
 - Chosen: a band (`AbovePrompt`) drawn by one hooks module declared in hooks/hooks.json. Why: always visible during a feature, no command to learn, little code.
 - Added after the band was seen live: a side pane (`Pane`), in the "Sobre" design picked on a mockup. It was first rejected (more code to maintain, needs a wide terminal); it is in because the user wanted a real interface, which two lines above the prompt cannot give. The need for a wide terminal is covered by the band, which stays as it is wherever the pane is not drawn.
 - Visual design, approved after the plain band was seen live and judged not enough: the same module also adds a card under the welcome logo, changes the spinner's word and marks Brigade's agent rows. It decorates the engine's drawings and never replaces what they say.
-- Colors are theme color names, never raw values, so light and dark themes stay legible. One palette in one place: `warning` (amber) for Brigade and the current stage, `success` for done stages, dim for coming ones in the band (the pane has its own grey, see Pane look), `planMode` for commis, `merged` for chef-de-partie, `bashBorder` for aboyeur.
+- Colors outside the pane's board are theme color names, never raw values, so light and dark themes stay legible. The board paints its own background and gives every text of its own an exact color, so it reads the same in both (see Pane look). Palette of the rest, in one place: `warning` (amber) for Brigade and the current stage, `success` for done stages, dim for coming ones in the band, `planMode` for commis, `merged` for chef-de-partie, `bashBorder` for aboyeur.
 - Rejected: a richer start banner only (does not move during the work). The banner is the fallback: if the guards turn out not to be safe with the module, the band is dropped for it.
 - Plain JavaScript, no build step, no new dependency. The logic (feature lookup, stage, text) is pure functions in their own file, tested with node:test; the module only reads through the engine API and draws.
 - Progress comes from spec.md and plan.md, the running role from the session's subagents. The state is refreshed when a subagent starts or ends and when a turn ends, plus a slow timer only while a feature is shown. The pane uses the same state: its texts are those the last refresh read, and it adds no timer, file read or git run.
@@ -57,12 +57,13 @@ Show the progress of the current feature in the Claude Code terminal, in a side 
 - Example of the pane, content 48 columns wide:
 
   ```
+
     Brigade                          feat/order-total
     ────────────────────────────────────────────────
 
     ✓ Spec      ✓ Plan      ● Build      ○ Review
 
-    ━━━━━━━━━━━━━───────────────────────────  1 of 3
+    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━  1 of 3
 
 
     Steps
@@ -79,19 +80,19 @@ Show the progress of the current feature in the Claude Code terminal, in a side 
     aboyeur         Waiting
 
 
-    p: Plan    s: Spec    Close
+    Plan  p      Spec  s      Close
   ```
 
 - Pane width: the content fills the pane's body, up to 80 columns. The branch, the rule, the bar with its `N of M`, `now` and the elapsed times end at the right edge; past 48 columns the gaps between the stages grow evenly.
-- Pane look: plain background. Amber (`warning`) for Brigade, the current stage, the current step with its `now`, and the filled bar; done marks green; a running role in its role color. Three greys: the main text is normal (current step bold, coming titles, `N of M`); `inactive` for the secondary one (branch, `Steps`, `In the kitchen`, done titles, coming stages and step marks, hidden-step counts, waiting roles, elapsed times); `subtle` for the rule and the empty part of the bar. No other color is set; the engine draws the buttons' keys and its own frame.
+- Pane look: the board paints `#1b1b19` over the whole body of the docked pane, and over the height of its content above the prompt, with one blank row on top. Exact colors, from the mockup: amber `#f2b33d` for Brigade, the current stage, the mark of the current step with its `now`, and the filled bar; green `#7fc97a` for done marks and stages; a running role in its color (commis `#56b6c2`, chef-de-partie `#b48ce8`, aboyeur `#ee7fa5`). Main text `#e9e6de` (step titles not done, `N of M`, what a role does, button labels); dim `#85827a` for the secondary one (branch, `Steps`, `In the kitchen`, done titles, coming stages and step marks, hidden-step counts, waiting roles, elapsed times, button keys); `#3a3935` for the rule and the empty part of the bar. Bold: Brigade, the current stage and the title of the current step. The engine draws its own frame. The file views and the line without a feature keep the theme's colors and paint no background.
 - Pane opening: by itself once per session, when a feature is first shown on the fullscreen layout. The engine draws it unasked from 144 terminal columns, or from 110 once the person has opened it before (this session or an earlier one) and has not closed it by hand since; below that it waits and appears if the terminal widens. It never opens by itself on the main screen (tmux by default, `CLAUDE_CODE_NO_FLICKER=0`), where it would take the room above the prompt. It does not take the keyboard. Once closed it does not open by itself again in the session.
 - `/brigade-board` opens the pane at any width, beside the transcript on the fullscreen layout from 110 columns, otherwise above the prompt, and gives it the keyboard when the prompt is empty. It also works while a turn runs. It is listed in the command suggestions and `/help`. In the classic layout it answers `Brigade pane opened above the prompt. For the side pane and mouse clicks, run /tui fullscreen.`
 - Pane without a feature: a pane that opened by itself closes; one opened by `/brigade-board` shows one line, `Brigade  no feature in progress`.
 - Pane steps: every step of plan.md (a checkbox at column zero) by its title, the text after the number, cut to the width. `✓` done, `●` and `now` on the first unticked one while the stage is Build, `○` otherwise. Too many for the height: a window around the current one, with the number hidden above and below. No step: no bar and no Steps section.
 - Pane roles: commis, chef-de-partie and aboyeur. A running one shows Cooking, Tasting or Calling the pass and the time since its run started, refreshed with the rest (up to 10 s late); the others show Waiting.
-- Pane narrower than 48 columns: the gaps between the stages shrink, then lines are cut.
+- Pane narrower than 48 columns: the gaps between the stages shrink, then lines are cut. The gaps between the buttons go from 6 to 2 spaces when the three no longer fit.
 - Pane files: `Plan` and `Spec` show the text of plan.md or spec.md in the pane, scrollable, as the last refresh read it, with `Back` to return. `Plan` is absent while plan.md is missing. `Close` closes the pane.
-- Pane keys: `p`, `s` and `b` (back) work only while the pane holds the keyboard (after `/brigade-board`, ctrl+x tab or a click); a click presses a button where the terminal reports clicks. Esc gives the keyboard back to the prompt without closing. The engine's close mark and ctrl+x x close it too.
+- Pane keys: `p`, `s` and `b` (back) work only while the pane holds the keyboard (after `/brigade-board`, ctrl+x tab or a click), and not in an agent's view or while Claude Code asks a question; every other key is the engine's; a click presses a button where the terminal reports clicks. Esc gives the keyboard back to the prompt without closing. The engine's close mark and ctrl+x x close it too.
 - While the pane is drawn, the band is one compact line, `Brigade  Build 1/3  commis` (stage, and the latest running role if any). When the pane is closed, waiting or hidden behind another pane's tab, the band is as above.
 - Interface text is in English.
 - Read-only: it never writes a file, runs a git write command, blocks a tool call or calls a model. A redraw reads no file and runs no git: it uses the state already kept.

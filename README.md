@@ -106,7 +106,7 @@ Opening and closing the pane:
 - `/brigade-board` opens it at any width, beside the transcript on the fullscreen layout from 110 columns, otherwise above the prompt, and gives it the keyboard when the prompt is empty. It also works during a turn.
 - `Close`, Claude Code's close mark or `ctrl+x x` close it; it does not open by itself again. Esc gives the keyboard back to the prompt without closing.
 - Without a feature, a pane that opened by itself closes; one opened by `/brigade-board` says `no feature in progress`.
-- `Plan` and `Spec` show `plan.md` or `spec.md`, scrollable, as last read; `Back` returns. The keys `p`, `s` and `b` work while the pane holds the keyboard; a click works where the terminal reports clicks.
+- `Plan` and `Spec` show `plan.md` or `spec.md`, scrollable, as last read; `Back` returns. The keys `p`, `s` and `b` work while the pane holds the keyboard, except in an agent's view or while Claude Code asks a question; a click works where the terminal reports clicks.
 - While the pane is drawn, the band is one line: `Brigade  Build 1/3  commis`. Closed, waiting or behind another pane, the full band comes back (up to 10 s later).
 
 Your theme, messages, tool results, status line and permission dialogs, and the rows of other agents, stay untouched. Any error or missing data: the engine's own drawing.

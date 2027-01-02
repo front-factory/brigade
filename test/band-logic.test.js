@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import {
+    BOARD,
     PALETTE,
     bandLines,
     compactLine,
@@ -293,12 +294,26 @@ test('PALETTE names the theme colors', () => {
     assert.deepEqual(PALETTE, {
         brigade: 'warning',
         done: 'success',
-        secondary: 'inactive',
-        line: 'subtle',
         roles: {
             commis: 'planMode',
             'chef-de-partie': 'merged',
             aboyeur: 'bashBorder'
+        }
+    });
+});
+
+test('BOARD gives the exact colors of the board', () => {
+    assert.deepEqual(BOARD, {
+        background: '#1b1b19',
+        brigade: '#f2b33d',
+        done: '#7fc97a',
+        text: '#e9e6de',
+        secondary: '#85827a',
+        line: '#3a3935',
+        roles: {
+            commis: '#56b6c2',
+            'chef-de-partie': '#b48ce8',
+            aboyeur: '#ee7fa5'
         }
     });
 });
@@ -813,7 +828,7 @@ const PANE = [
     '',
     '✓ Spec      ✓ Plan      ● Build      ○ Review',
     '',
-    '━━━━━━━━━━━━━───────────────────────────  1 of 3',
+    '━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━  1 of 3',
     '',
     '',
     'Steps',
@@ -841,7 +856,7 @@ const WIDE = [
     '',
     '✓ Spec               ✓ Plan               ● Build               ○ Review',
     '',
-    '━━━━━━━━━━━━━━━━━━━━━━─────────────────────────────────────────────  1 of 3',
+    '━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━  1 of 3',
     '',
     '',
     'Steps',
@@ -864,22 +879,22 @@ test('paneLines fills the width it is given, up to 80 columns', () => {
     assert.deepEqual(drawn(pane(), 190), drawn(pane(), 80));
 });
 
-test('paneLines colors from the palette', () => {
+test('paneLines colors from the palette of the board', () => {
     const lines = paneLines(pane(), 48, 30);
 
     for (const text of [
         'Brigade',
         '● Build'
     ]) {
-        assert.equal(segment(lines, text).color, PALETTE.brigade, text);
+        assert.equal(segment(lines, text).color, BOARD.brigade, text);
         assert.equal(segment(lines, text).bold, true, text);
     }
 
-    assert.equal(segment(lines, '✓ Spec').color, PALETTE.done);
-    assert.equal(segment(lines, '○ Review').color, PALETTE.secondary);
-    assert.equal(segment(lines, '━'.repeat(13)).color, PALETTE.brigade);
-    assert.equal(segment(lines, '─'.repeat(27)).color, PALETTE.line);
-    assert.equal(segment(lines, '─'.repeat(48)).color, PALETTE.line);
+    assert.equal(segment(lines, '✓ Spec').color, BOARD.done);
+    assert.equal(segment(lines, '○ Review').color, BOARD.secondary);
+    assert.equal(segment(lines, '━'.repeat(13)).color, BOARD.brigade);
+    assert.equal(segment(lines, '━'.repeat(27)).color, BOARD.line);
+    assert.equal(segment(lines, '─'.repeat(48)).color, BOARD.line);
 
     for (const text of [
         'feat/order-total',
@@ -887,22 +902,25 @@ test('paneLines colors from the palette', () => {
         'In the kitchen',
         '42s'
     ]) {
-        assert.equal(segment(lines, text).color, PALETTE.secondary, text);
+        assert.equal(segment(lines, text).color, BOARD.secondary, text);
     }
 
-    assert.equal(segment(lines, '  1 of 3').color, undefined);
-    assert.equal(segment(lines, 'Document both functions').color, undefined);
+    assert.equal(segment(lines, '  1 of 3').color, BOARD.text);
+    assert.equal(segment(lines, 'Document both functions').color, BOARD.text);
+    assert.equal(segment(lines, '          Cooking').color, BOARD.text);
     assert.equal(lines.flat().some((part) => part.dim), false);
-    assert.equal(segment(lines, '✓').color, PALETTE.done);
-    assert.equal(segment(lines, 'Sum the order totals').color, PALETTE.secondary);
-    assert.equal(segment(lines, '●').color, PALETTE.brigade);
-    assert.equal(segment(lines, 'Compute the average order').color, undefined);
+    assert.equal(segment(lines, '✓').color, BOARD.done);
+    assert.equal(segment(lines, 'Sum the order totals').color, BOARD.secondary);
+    assert.equal(segment(lines, '●').color, BOARD.brigade);
+    assert.equal(segment(lines, '●').bold, undefined);
+    assert.equal(segment(lines, 'Compute the average order').color, BOARD.text);
     assert.equal(segment(lines, 'Compute the average order').bold, true);
-    assert.equal(segment(lines, 'now').color, PALETTE.brigade);
-    assert.equal(segment(lines, '○').color, PALETTE.secondary);
-    assert.equal(segment(lines, 'commis').color, PALETTE.roles.commis);
-    assert.equal(lines[18].every((part) => part.color === PALETTE.secondary), true);
-    assert.equal(lines[19].every((part) => part.color === PALETTE.secondary), true);
+    assert.equal(segment(lines, 'now').color, BOARD.brigade);
+    assert.equal(segment(lines, 'now').bold, undefined);
+    assert.equal(segment(lines, '○').color, BOARD.secondary);
+    assert.equal(segment(lines, 'commis').color, BOARD.roles.commis);
+    assert.equal(lines[18].every((part) => part.color === BOARD.secondary), true);
+    assert.equal(lines[19].every((part) => part.color === BOARD.secondary), true);
 });
 
 test('paneLines gives each role its verb, and the latest run of a role wins', () => {
@@ -926,8 +944,8 @@ test('paneLines gives each role its verb, and the latest run of a role wins', ()
         'aboyeur         Calling the pass              5s'
     ]);
 
-    assert.equal(segment(lines, 'chef-de-partie').color, PALETTE.roles['chef-de-partie']);
-    assert.equal(segment(lines, 'aboyeur').color, PALETTE.roles.aboyeur);
+    assert.equal(segment(lines, 'chef-de-partie').color, BOARD.roles['chef-de-partie']);
+    assert.equal(segment(lines, 'aboyeur').color, BOARD.roles.aboyeur);
 });
 
 test('paneLines counts the other features', () => {
@@ -989,7 +1007,7 @@ const twelve = (current, rows) => {
 };
 
 test('paneLines windows the steps around the current one', () => {
-    assert.deepEqual(twelve(8, 27), [
+    assert.deepEqual(twelve(8, 28), [
         '↑ 5 more',
         '✓  Step 6',
         '✓  Step 7',
@@ -999,7 +1017,7 @@ test('paneLines windows the steps around the current one', () => {
         '↓ 2 more'
     ]);
 
-    assert.deepEqual(twelve(1, 27), [
+    assert.deepEqual(twelve(1, 28), [
         '●  Step 1 now',
         '○  Step 2',
         '○  Step 3',
@@ -1008,7 +1026,7 @@ test('paneLines windows the steps around the current one', () => {
         '↓ 7 more'
     ]);
 
-    assert.deepEqual(twelve(12, 27), [
+    assert.deepEqual(twelve(12, 28), [
         '↑ 7 more',
         '✓  Step 8',
         '✓  Step 9',
@@ -1023,9 +1041,9 @@ test('paneLines windows the steps around the current one', () => {
         '↓ 4 more'
     ]);
 
-    assert.equal(twelve(8, 32).length, 12);
+    assert.equal(twelve(8, 33).length, 12);
     // Nine steps reach the last one: one count line only.
-    assert.equal(twelve(8, 31).length, 10);
+    assert.equal(twelve(8, 32).length, 10);
 });
 
 test('paneLines greys the counts of hidden steps', () => {
@@ -1035,16 +1053,16 @@ test('paneLines greys the counts of hidden steps', () => {
 
     const lines = paneLines(at('Build', 7, 12, {
         plan: plan(...steps)
-    }), 48, 27);
+    }), 48, 28);
 
     assert.deepEqual(lines.flat().filter((part) => part.text.endsWith(' more')), [
         {
             text: '↑ 5 more',
-            color: PALETTE.secondary
+            color: BOARD.secondary
         },
         {
             text: '↓ 2 more',
-            color: PALETTE.secondary
+            color: BOARD.secondary
         }
     ]);
 });
@@ -1070,6 +1088,26 @@ test('paneLines shrinks the stage gaps, then cuts the lines', () => {
     assert.equal(drawn(pane(), 30)[10], '✓  Sum the order totals');
     assert.equal(drawn(pane(), 10)[11], '●  Co… now');
     assert.equal(drawn(pane(), 10)[10], '✓  Sum th…');
+});
+
+test('paneLines leaves no text to the theme, the ellipsis of a cut line included', () => {
+    const colors = Object.values({
+        ...BOARD,
+        ...BOARD.roles
+    });
+
+    for (const width of [
+        48,
+        20,
+        6,
+        1
+    ]) {
+        for (const part of paneLines(pane(), width, 30).flat()) {
+            assert.ok(colors.includes(part.color), `${width}: ${part.text}`);
+        }
+    }
+
+    assert.equal(paneLines(pane(), 20, 30)[0].at(-1).text, '…');
 });
 
 test('compactLine gives the stage and the latest brigade role', () => {
